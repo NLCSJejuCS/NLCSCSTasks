@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Error Detection Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday learning, a classroom test bench: clear, exact, a little playful
+   IDEA an engineering datasheet / signal test bench: sender, wire, receiver
+   PICTURE each tab is an animated link: data travels sender to receiver, gets zapped, gets checked
+   COLOUR white, ink, cobalt #1240e0 title strip, pale cobalt zones, coral for errors, green for pass
+   TYPE Space Grotesk headings + Inter text, JetBrains Mono for bits
+   LAYOUT cobalt strip with tabs; bench left (wide), step list right; stacks below 900px */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#0b0f1a,#e8ecff);--mut:light-dark(#4a5270,#a3abc9);--co:light-dark(#1240e0,#5b7cff);--strip:#1240e0;--zone:light-dark(#eef2ff,#141a33);--line:light-dark(#d5dcf5,#283056);--bad:light-dark(#d93a3f,#ff6b70);--badz:light-dark(#ffe9e9,#3a1518);--ok:light-dark(#08824f,#3ddc97);--okz:light-dark(#e3f7ee,#0f2d22);--warn:light-dark(#b37400,#ffc14d);--warnz:light-dark(#fff3d6,#33270c)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",system-ui,sans-serif;letter-spacing:-.02em;line-height:1.1;margin:0}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+header{background:var(--strip);color:#fff;padding:22px max(5vw,16px) 0}
+header h1{font-size:clamp(30px,4.5vw,46px)}
+header p{margin:6px 0 16px;max-width:70ch;color:#dfe6ff}
+nav{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+nav a{flex:none;color:#dfe6ff;text-decoration:none;padding:12px 16px;border-radius:10px 10px 0 0;font-weight:600;font-size:15px}
+nav a:hover{background:#2a55ee}
+nav a[aria-current=page]{background:var(--bg);color:var(--ink)}
+main{max-width:1240px;margin:0 auto;padding:28px max(5vw,16px) 40px}
+section[data-tab]{display:none}
+section[data-tab].on{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:900px){section[data-tab].on{grid-template-columns:minmax(0,1fr)}}
+.bench{background:var(--zone);border:1px solid var(--line);border-radius:16px;padding:clamp(16px,2.5vw,26px)}
+.bench h2{font-size:clamp(26px,3vw,34px);margin-bottom:4px}
+.lead{color:var(--mut);margin:0 0 14px}
+aside h3{font-size:20px;margin:0 0 10px}
+@media(min-width:901px){aside{position:sticky;top:16px}}
+.weak{border-left:4px solid var(--bad);background:var(--badz);padding:12px 14px;border-radius:0 10px 10px 0;margin-bottom:16px}
+.weak b:first-child{display:block;margin-bottom:2px}
+.lab{font-size:13px;font-weight:600;color:var(--mut)}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.opts{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:12px}
+.opts label{display:inline-flex;gap:8px;align-items:center;font-size:14px;font-weight:600;color:var(--mut)}
+/* stage */
+.stage{display:grid;grid-template-columns:110px minmax(0,1fr) 110px;gap:8px;align-items:center;margin:4px 0 8px}
+.node{min-height:100px;padding:8px 4px;border-radius:12px;background:var(--bg);border:2px solid var(--co);display:grid;justify-items:center;align-content:center;gap:3px;text-align:center;font:600 14px "Space Grotesk",sans-serif}
+.node svg{width:38px;height:30px;color:var(--co)}
+.tag{font:600 11px Inter,sans-serif;padding:2px 7px;border-radius:999px;background:var(--co);color:#fff;opacity:0;transition:opacity .3s;white-space:nowrap}
+.tag.on{opacity:1}
+.lane{position:relative;height:100px}
+.lane::before{content:"";position:absolute;left:0;right:0;top:50%;height:3px;background:repeating-linear-gradient(90deg,var(--co) 0 10px,transparent 10px 16px)}
+.pkt{position:absolute;top:50%;left:0;transform:translateY(-50%);display:flex;gap:2px;align-items:center;padding:6px 8px;border-radius:8px;background:var(--co);color:#fff;font:700 14px "JetBrains Mono",monospace;white-space:nowrap;transition:left 1s ease-in-out;opacity:0;box-shadow:0 4px 0 color-mix(in srgb,var(--co) 45%,transparent)}
+.pkt.nak{background:var(--bad);box-shadow:none}
+.pkt.ok{background:var(--ok);box-shadow:none}
+.pkt .f{color:#ffd0d0;text-decoration:underline wavy}
+.mb{width:20px;height:24px;display:grid;place-items:center;background:rgba(255,255,255,.18);border-radius:4px;font-size:13px}
+.mb.pp{outline:2px solid #fff;outline-offset:-2px}
+.mb.f{background:var(--bad);text-decoration:none;color:#fff}
+.zap{position:absolute;left:50%;top:2px;width:30px;height:40px;transform:translateX(-50%);color:var(--warn);opacity:0;pointer-events:none}
+.zap.flash{animation:fl .9s}
+@keyframes fl{0%,100%{opacity:0}15%,55%{opacity:1}35%{opacity:.2}}
+.cap{min-height:52px;padding:12px 14px;border-radius:10px;background:var(--bg);border:1.5px solid var(--line);font-weight:500;margin:8px 0 12px}
+.cap b{color:var(--co);margin-right:6px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+button.b{min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--co);background:var(--bg);color:var(--co);font:600 15px Inter,sans-serif;cursor:pointer}
+button.b:hover{background:color-mix(in srgb,var(--co) 10%,var(--bg))}
+button.b.fill{background:var(--co);color:#fff}
+button.b:disabled{opacity:.45;cursor:not-allowed}
+.bit:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--co);outline-offset:2px}
+.panels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.panel{background:var(--bg);border:1.5px solid var(--line);border-radius:12px;padding:12px}
+.panel h4{margin:0 0 8px;font:600 14px Inter,sans-serif;color:var(--mut)}
+.info{font-size:14px;margin-top:8px;min-height:2.6em}
+.bit{width:44px;height:48px;border-radius:8px;border:2px solid var(--line);background:var(--bg);color:var(--ink);font:700 20px "JetBrains Mono",monospace;cursor:pointer;display:inline-grid;place-items:center;padding:0}
+.bit.s{width:30px;height:40px;font-size:16px}
+.panel .row{gap:4px;flex-wrap:nowrap}
+.bit:hover:not(:disabled):not(.ro){border-color:var(--co)}
+.bit:disabled,.bit.ro{cursor:default}
+.bit.p{border-color:var(--co);background:color-mix(in srgb,var(--co) 14%,var(--bg))}
+.bit.x{border-color:var(--bad);background:var(--badz);color:var(--bad)}
+.bit.cnt{box-shadow:0 0 0 3px var(--warn)}
+.bit.scan{background:var(--warnz)}
+.bit.cross{box-shadow:0 0 0 4px var(--bad);animation:pu .6s infinite alternate}
+@keyframes pu{to{box-shadow:0 0 0 1px var(--bad)}}
+.verdict{margin-top:14px;padding:14px 16px;border-radius:12px;font-weight:500;border:1.5px solid}
+.verdict.ok{background:var(--okz);border-color:var(--ok)}
+.verdict.bad{background:var(--badz);border-color:var(--bad)}
+.verdict.warn{background:var(--warnz);border-color:var(--warn)}
+.verdict b{font-family:"Space Grotesk",sans-serif;font-size:19px;display:block}
+.verdict i{font-style:normal;font-weight:700}
+input[type=text]{font:500 16px "JetBrains Mono",monospace;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);width:min(100%,300px)}
+select{font:500 15px Inter,sans-serif;padding:8px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-height:40px}
+.seg{display:inline-flex;border:1.5px solid var(--co);border-radius:10px;overflow:hidden}
+.seg button{min-height:40px;padding:0 14px;border:0;background:var(--bg);color:var(--co);font:600 14px Inter,sans-serif;cursor:pointer}
+.seg button.on{background:var(--co);color:#fff}
+label.chk{display:inline-flex;gap:8px;align-items:center;font-size:15px;cursor:pointer}
+.scroll{overflow-x:auto}
+table.grid{border-collapse:separate;border-spacing:4px;font-family:"JetBrains Mono",monospace;margin:0 auto}
+table.grid th{font:600 12px Inter,sans-serif;color:var(--mut);padding:0 2px;white-space:nowrap}
+table.grid td{padding:0}
+table.grid .bit{width:36px;height:36px;font-size:16px}
+.tick{font:700 16px Inter,sans-serif;width:28px;text-align:center}
+.tick.ok{color:var(--ok)}.tick.no{color:var(--bad)}
+.who{font:600 15px "Space Grotesk",sans-serif;text-align:center;margin-bottom:4px}
+.chars{display:flex;flex-wrap:wrap;gap:5px}
+.ch{display:grid;justify-items:center;gap:1px;min-width:44px;padding:6px 4px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);font:inherit}
+button.ch{cursor:pointer}
+.ch b{font:700 20px "JetBrains Mono",monospace}
+.ch span{font:500 12px "JetBrains Mono",monospace;color:var(--mut)}
+.ch.x{border-color:var(--bad);background:var(--badz)}
+.ch.act{box-shadow:0 0 0 3px var(--warn)}
+.ch.sum{border-color:var(--co);background:color-mix(in srgb,var(--co) 14%,var(--bg))}
+.ch.sum.no{border-color:var(--bad);background:var(--badz)}
+.ch.sum.yes{border-color:var(--ok);background:var(--okz)}
+.sumline{font:500 14px "JetBrains Mono",monospace;margin-top:8px;overflow-wrap:anywhere;min-height:1.5em}
+.echo-rows{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 14px;align-items:center}
+.echo-rows div:nth-child(odd){font-size:14px;color:var(--mut);font-weight:600}
+.echo-rows .mono{font-size:20px;letter-spacing:.08em;overflow-wrap:anywhere}
+.mono .bad{color:var(--bad);text-decoration:underline wavy}
+.mono .good{color:var(--ok)}
+.cd-table{border-collapse:collapse;font-family:"JetBrains Mono",monospace;font-size:15px}
+.cd-table th,.cd-table td{border:1px solid var(--line);padding:6px 0;width:36px;text-align:center;background:var(--bg)}
+.cd-table th{font:600 12px Inter,sans-serif;color:var(--mut);width:auto;padding:6px 8px;text-align:left;white-space:nowrap}
+.cd-table td.chk{background:color-mix(in srgb,var(--co) 14%,var(--bg));font-weight:700}
+.cd-table td.act{background:var(--warnz)}
+.cd-table td.x{background:var(--badz);color:var(--bad);font-weight:700}
+.barcode{position:relative;background:#fff;border-radius:10px;padding:12px;display:inline-block;margin-top:14px;max-width:100%;overflow:hidden}
+.barcode svg{display:block;width:min(100%,300px);height:auto}
+.laser{position:absolute;left:4px;right:4px;top:10%;height:3px;background:#ff2a2a;box-shadow:0 0 10px 2px #ff2a2a;opacity:0}
+.laser.go{animation:sc 1.4s ease-in-out}
+@keyframes sc{0%{top:10%;opacity:1}50%{top:80%;opacity:1}100%{top:10%;opacity:0}}
+.ladder{width:100%;display:block}
+.ladder text{font:600 13px Inter,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--zone);stroke-width:4px}
+.flow{list-style:none;padding:0;margin:0 0 20px;display:grid;gap:6px;counter-reset:st}
+.flow li{padding:10px 12px 10px 44px;border-radius:10px;border:1.5px solid var(--line);font-size:15px;position:relative;background:var(--bg);transition:background .2s,border-color .2s}
+.flow li::before{counter-increment:st;content:counter(st);position:absolute;left:10px;top:9px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font:700 13px Inter,sans-serif;background:var(--zone);color:var(--mut)}
+.flow li.on{border-color:var(--co);background:color-mix(in srgb,var(--co) 12%,var(--bg));font-weight:600}
+.flow li.on::before{background:var(--co);color:#fff}
+.flow li.done::before{content:"✓";background:var(--okz);color:var(--ok)}
+.faults{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+.faults label{display:grid;gap:4px;font-size:13px;font-weight:600;color:var(--mut)}
+.summary{max-width:1240px;margin:0 auto;padding:8px max(5vw,16px) 56px}
+.summary h2{font-size:28px;margin-bottom:12px}
+table.sum{border-collapse:collapse;width:100%;font-size:15px}
+table.sum th{text-align:left;font:600 13px Inter,sans-serif;color:var(--mut);border-bottom:2px solid var(--ink);padding:8px 10px}
+table.sum td{border-bottom:1px solid var(--line);padding:10px;vertical-align:top}
+table.sum td:first-child{font-weight:600;white-space:nowrap}
+@media(max-width:600px){header p{font-size:15px}.bit.s{width:32px}.stage{grid-template-columns:72px minmax(0,1fr) 72px;gap:4px}.node{font-size:12px;min-height:88px}.node svg{width:28px}.tag{font-size:10px;padding:2px 4px}.mb{width:15px;height:20px;font-size:11px}.pkt{padding:4px 5px;font-size:12px}.panels{grid-template-columns:minmax(0,1fr)}.bit{width:38px;height:44px}table.grid .bit{width:29px;height:31px;font-size:14px}table.grid{border-spacing:3px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flex;gap:12px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);flex:0 0 7.5em;color:var(--mut);font-weight:600;font-size:13px}}
+@media(prefers-reduced-motion:reduce){.pkt{transition:none}.bit.cross{animation:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Error detection lab</h1>
+  <p>Interference, power surges, synchronisation problems and worn cables can make data get lost, gained or changed in transit. Press Play to watch each check work, or Step to go one stage at a time.</p>
+  <nav id="tabs">
+    <a href="#parity">Parity bit</a>
+    <a href="#block">Parity block</a>
+    <a href="#checksum">Checksum</a>
+    <a href="#echo">Echo check</a>
+    <a href="#arq">ARQ</a>
+    <a href="#check-digit">Check digits</a>
+  </nav>
+</header>
+
+<main>
+<!-- PARITY -->
+<section data-tab="parity">
+  <div class="bench">
+    <h2>Parity bit</h2>
+    <p class="lead">Set the data bits, pick the protocol and the interference, then play the transmission.</p>
+    <div class="opts">
+      <div class="seg" id="p-mode"><button data-m="even" class="on">Even parity</button><button data-m="odd">Odd parity</button></div>
+      <label for="p-noise">Interference <select id="p-noise"><option value="none">None</option><option value="1" selected>1 bit flipped</option><option value="2">2 bits flipped</option><option value="swap">2 bits swap places</option></select></label>
+    </div>
+    <div class="stage" data-id="p" data-a="Sender" data-b="Receiver"></div>
+    <div class="cap" id="p-cap"></div>
+    <div class="panels">
+      <div class="panel"><h4>Sender</h4><div class="row" id="p-sb"></div><div class="info" id="p-si"></div></div>
+      <div class="panel"><h4>Receiver</h4><div class="row" id="p-rb"></div><div class="info" id="p-ri"></div></div>
+    </div>
+    <div class="ctl"><button class="b fill" id="p-play">▶ Play</button><button class="b" id="p-step">Step ›</button><button class="b" id="p-reset">Reset</button></div>
+    <div class="verdict" id="p-v" style="display:none"></div>
+  </div>
+  <aside>
+    <h3>Steps</h3>
+    <ol class="flow" id="p-list">
+      <li>Sender and receiver agree the protocol: even or odd parity.</li>
+      <li>The sender sets the parity bit (1 or 0) so the total number of 1s is even (or odd).</li>
+      <li>The byte is sent, parity bit included.</li>
+      <li>The receiver counts the 1s. If the parity is wrong, an error has happened and it asks for the data to be sent again.</li>
+    </ol>
+    <div class="weak"><b>Limitation</b>It can't tell you which bit is wrong. If two bits change, or two bits swap places, the count of 1s can still look right and the error slips through. Try the "2 bits" options.</div>
+  </aside>
+</section>
+
+<!-- BLOCK -->
+<section data-tab="block">
+  <div class="bench">
+    <h2>Parity block check</h2>
+    <p class="lead">Eight bytes are sent, each with a parity bit (P), plus a parity byte at the bottom. Even parity.</p>
+    <div class="opts">
+      <label for="b-noise">Interference <select id="b-noise"><option value="none">None</option><option value="1" selected>1 bit flipped</option><option value="2">2 bits flipped in one byte</option></select></label>
+      <label class="chk"><input type="checkbox" id="b-show"> Reveal changed bits</label>
+    </div>
+    <div class="stage" data-id="b" data-a="Sender" data-b="Receiver"></div>
+    <div class="cap" id="b-cap"></div>
+    <div class="who" id="b-who"></div>
+    <div class="scroll"><table class="grid" id="b-grid"></table></div>
+    <div class="ctl"><button class="b fill" id="b-play">▶ Play</button><button class="b" id="b-step">Step ›</button><button class="b" id="b-reset">Reset</button><button class="b" id="b-new">New data</button></div>
+    <div class="verdict" id="b-v" style="display:none"></div>
+  </div>
+  <aside>
+    <h3>Steps</h3>
+    <ol class="flow" id="b-list">
+      <li>The sender adds a parity bit to each byte, so every row has an even number of 1s.</li>
+      <li>The sender calculates the parity byte: one parity bit for each column.</li>
+      <li>The whole block is transmitted.</li>
+      <li>The receiver checks the parity of every byte (each row).</li>
+      <li>The receiver checks every column using the parity byte.</li>
+      <li>The bad row and bad column cross at the wrong bit, so it can be corrected. Otherwise the block is resent.</li>
+    </ol>
+    <div class="weak"><b>Why it's better than one parity bit</b>Two errors in the same byte fool that byte's parity bit, but the parity byte still spots the two bad columns.</div>
+  </aside>
+</section>
+
+<!-- CHECKSUM -->
+<section data-tab="checksum">
+  <div class="bench">
+    <h2>Checksum</h2>
+    <p class="lead">Each character is sent as its ASCII code. This example algorithm adds the codes and keeps the last two digits (total MOD 100) as the checksum.</p>
+    <div class="opts">
+      <label for="c-msg">Message <input type="text" id="c-msg" value="APPLE" maxlength="10"></label>
+      <label for="c-noise">Interference <select id="c-noise"><option value="none">None</option><option value="1" selected>1 character changed</option><option value="swap">2 characters swap places</option></select></label>
+    </div>
+    <div class="stage" data-id="c" data-a="Sender" data-b="Receiver"></div>
+    <div class="cap" id="c-cap"></div>
+    <div class="panels">
+      <div class="panel"><h4>Sender</h4><div class="chars" id="c-sc"></div><div class="sumline" id="c-ss"></div></div>
+      <div class="panel"><h4>Receiver</h4><div class="chars" id="c-rc"></div><div class="sumline" id="c-rs"></div></div>
+    </div>
+    <div class="ctl"><button class="b fill" id="c-play">▶ Play</button><button class="b" id="c-step">Step ›</button><button class="b" id="c-reset">Reset</button></div>
+    <div class="verdict" id="c-v" style="display:none"></div>
+  </div>
+  <aside>
+    <h3>Steps</h3>
+    <ol class="flow" id="c-list">
+      <li>The sender uses the block of data and an agreed algorithm to calculate a checksum.</li>
+      <li>The sender sends the data plus the checksum.</li>
+      <li>The receiver calculates its own checksum from the data it received, using the same algorithm.</li>
+      <li>The two checksums are compared. If they don't match, the receiver asks for the data to be sent again.</li>
+    </ol>
+    <div class="weak"><b>Limitation</b>A simple adding algorithm can't spot characters arriving in the wrong order: the total stays the same. Real checksum algorithms are designed to catch more of these.</div>
+  </aside>
+</section>
+
+<!-- ECHO -->
+<section data-tab="echo">
+  <div class="bench">
+    <h2>Echo check</h2>
+    <p class="lead">The receiver sends all the data straight back, like an echo off a wall. The sender compares the echo with the original.</p>
+    <div class="opts">
+      <label for="e-msg">Message <input type="text" id="e-msg" value="HELLO" maxlength="10"></label>
+      <label for="e-noise">Interference <select id="e-noise"><option value="none">None</option><option value="out" selected>On the way there</option><option value="back">On the way back</option></select></label>
+    </div>
+    <div class="stage" data-id="e" data-a="Source" data-b="Destination"></div>
+    <div class="cap" id="e-cap"></div>
+    <div class="panel echo-rows">
+      <div>Original</div><div class="mono" id="e-o"></div>
+      <div>Arrived</div><div class="mono" id="e-a"></div>
+      <div>Echo back</div><div class="mono" id="e-b"></div>
+    </div>
+    <div class="ctl"><button class="b fill" id="e-play">▶ Play</button><button class="b" id="e-step">Step ›</button><button class="b" id="e-reset">Reset</button></div>
+    <div class="verdict" id="e-v" style="display:none"></div>
+  </div>
+  <aside>
+    <h3>Steps</h3>
+    <ol class="flow" id="e-list">
+      <li>Data is sent to the destination.</li>
+      <li>All of the data is echoed back to the source.</li>
+      <li>The source compares the echo with the original.</li>
+      <li>If they are different, the data is sent again.</li>
+    </ol>
+    <div class="weak"><b>Limitations</b>If the echo is different, the sender can't tell whether the error happened on the way there or on the way back. Try both interference options: the sender sees the same thing. It also doubles the amount of data sent.</div>
+  </aside>
+</section>
+
+<!-- ARQ -->
+<section data-tab="arq">
+  <div class="bench">
+    <h2>Automatic Repeat reQuest (ARQ)</h2>
+    <p class="lead">Choose what goes wrong with each block, then run the transmission. The sender waits for an acknowledgement (ACK) before sending the next block.</p>
+    <div class="faults" id="a-f"></div>
+    <div class="ctl" style="margin:0 0 12px"><button class="b fill" id="a-run">▶ Play</button><button class="b" id="a-skip">Show all at once</button></div>
+    <svg class="ladder" id="a-svg" role="img" aria-label="Sender and receiver timeline"></svg>
+  </div>
+  <aside>
+    <h3>ARQ flowchart</h3>
+    <ol class="flow" id="a-flow">
+      <li data-s="send">Send data block and set timer</li>
+      <li data-s="ack">Acknowledgement received? Yes: send next block</li>
+      <li data-s="wait">No: has the timer timed out? No: keep waiting</li>
+      <li data-s="timeout">Yes: timeout, resend the data</li>
+      <li data-s="end">All acknowledged: transmission complete</li>
+    </ol>
+    <div class="weak"><b>Why a timeout?</b>The sender never hears about a lost block, so silence is the signal. A corrupted block fails the receiver's check, gets no ACK, and is resent the same way. If an ACK is lost, the receiver gets a duplicate and throws it away.</div>
+  </aside>
+</section>
+
+<!-- CHECK DIGIT -->
+<section data-tab="check-digit">
+  <div class="bench">
+    <h2>Check digits: ISBN-13 and barcodes</h2>
+    <p class="lead">The last digit is calculated from the others. When the code is typed or scanned, the computer recalculates it to catch data entry mistakes.</p>
+    <div class="opts">
+      <label for="d-code">Code <input type="text" id="d-code" inputmode="numeric" maxlength="13"></label>
+      <select id="d-pre" aria-label="Example codes"><option value="9780306406157">ISBN-13 book</option><option value="5012345678900">EAN-13 barcode</option><option value="9781398318281">Another ISBN</option></select>
+    </div>
+    <div class="cap" id="d-cap"></div>
+    <div class="scroll"><table class="cd-table" id="d-tab"></table></div>
+    <div class="sumline" id="d-sum"></div>
+    <div class="ctl"><button class="b fill" id="d-play">▶ Play</button><button class="b" id="d-step">Step ›</button><button class="b" id="d-reset">Show all</button></div>
+    <div class="ctl" style="margin-top:0"><button class="b" id="d-typo">Mistype a digit</button><button class="b" id="d-swap">Swap two neighbours</button><button class="b" id="d-fix">Restore</button></div>
+    <div class="barcode" id="d-barw"><div id="d-bar"></div><div class="laser" id="d-laser"></div></div>
+    <div class="verdict" id="d-v" style="display:none"></div>
+  </div>
+  <aside>
+    <h3>Steps (ISBN-13 and EAN-13)</h3>
+    <ol class="flow" id="d-list">
+      <li>Multiply the first 12 digits alternately by 1 and 3.</li>
+      <li>Add up the results.</li>
+      <li>Divide by 10 and take the remainder (MOD 10).</li>
+      <li>Check digit = 10 − remainder. If that gives 10, use 0.</li>
+      <li>When the code is scanned or typed, the computer recalculates the check digit. A mismatch means it was entered wrongly.</li>
+    </ol>
+    <div class="weak"><b>What it catches</b>Check digits catch mistakes during <b>data entry</b>: a wrong digit, swapped digits, a missing or extra digit. Swapping two neighbours that differ by exactly 5 is missed by the 1-3 weighting.</div>
+  </aside>
+</section>
+</main>
+
+<div class="summary">
+  <h2>Compare the methods</h2>
+  <table class="sum stack">
+    <thead><tr><th>Method</th><th>Extra data sent</th><th>Checked by</th><th>Finds</th><th>Misses</th></tr></thead>
+    <tbody>
+      <tr><td>Parity bit</td><td>1 bit per byte</td><td>Receiver</td><td>An odd number of flipped bits</td><td>Two flipped or swapped bits; which bit is wrong</td></tr>
+      <tr><td>Parity block</td><td>Parity bits + a parity byte</td><td>Receiver</td><td>The exact bit, so it can be corrected</td><td>Some patterns of several errors</td></tr>
+      <tr><td>Checksum</td><td>One value per block</td><td>Receiver</td><td>Most changes to the block</td><td>Errors that keep the same checksum (e.g. reordering with a simple sum)</td></tr>
+      <tr><td>Echo check</td><td>The whole message again</td><td>Sender</td><td>Any difference</td><td>Which direction the error happened</td></tr>
+      <tr><td>ARQ</td><td>ACKs back from receiver</td><td>Sender (timeout)</td><td>Lost or rejected blocks, by resending</td><td>Relies on another check to spot corrupted data</td></tr>
+      <tr><td>Check digit</td><td>1 digit per code</td><td>Computer at data entry</td><td>Typing and scanning mistakes</td><td>Some swaps (digits differing by 5)</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const rnd=n=>Math.floor(Math.random()*n);
+const RM=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const verdict=(el,cls,head,body)=>{el.className='verdict '+cls;el.innerHTML='<b>'+head+'</b>'+body;el.style.display='';};
+const hideV=el=>{el.style.display='none';};
+const pick=(n,k)=>{const a=[...Array(n).keys()];for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]];}return a.slice(0,k);};
+const ones=a=>a.filter(b=>b).length;
+
+/* ---------- stage builder ---------- */
+const MON='<svg viewBox="0 0 40 32" aria-hidden="true"><rect x="2" y="2" width="36" height="21" rx="3" fill="none" stroke="currentColor" stroke-width="3"/><path d="M13 30h14M20 23v7" stroke="currentColor" stroke-width="3"/></svg>';
+const BOLT='<svg class="zap" viewBox="0 0 24 32" aria-hidden="true"><path d="M14 0L2 18h8l-4 14L22 12h-8l4-12z" fill="currentColor"/></svg>';
+document.querySelectorAll('.stage').forEach(el=>{const id=el.dataset.id;
+  el.innerHTML=`<div class="node" id="${id}-sn">${MON}<span>${el.dataset.a}</span><span class="tag"></span></div><div class="lane" id="${id}-lane"><div class="pkt"></div>${BOLT}</div><div class="node" id="${id}-rn">${MON}<span>${el.dataset.b}</span><span class="tag"></span></div>`;});
+const tag=(id,txt)=>{const t=$(id).querySelector('.tag');t.textContent=txt||'';t.classList.toggle('on',!!txt);};
+const travel=async(lane,html,cls,from,to,w,zap)=>{const p=lane.querySelector('.pkt'),z=lane.querySelector('.zap');
+  p.className='pkt '+(cls||'');p.innerHTML=html;p.style.transition='none';
+  const X=f=>Math.max(0,lane.clientWidth-p.offsetWidth)*f+'px';p.style.left=X(from);p.style.opacity=1;void p.offsetWidth;p.style.transition='';
+  const D=RM?0:1100;
+  if(zap){p.style.transitionDuration=D/2+'ms';p.style.left=X((from+to)/2);await w(D/2+60);
+    z.classList.remove('flash');void z.offsetWidth;z.classList.add('flash');await w(300);zap(p);await w(500);
+    p.style.left=X(Math.max(0,Math.min(1,to)));await w(D/2+60);}
+  else{p.style.transitionDuration=D+'ms';p.style.left=X(to);await w(D+60);}
+  p.style.opacity=0;};
+const hidePkt=lane=>{lane.querySelector('.pkt').style.opacity=0;};
+
+/* ---------- step runner ---------- */
+const STOP={};
+const runner=o=>{const R={i:0,tok:0,busy:false,cur:-1};const n=o.steps.length;
+  const mark=()=>[...o.list.children].forEach((li,k)=>{li.classList.toggle('on',k===R.cur);li.classList.toggle('done',k<R.i&&k!==R.cur);});
+  const one=async()=>{if(R.i>=n)return false;const t=R.tok;R.cur=R.i;mark();
+    o.cap.innerHTML=`<b>Step ${R.i+1} of ${n}</b>${o.list.children[R.i].innerHTML}`;R.busy=true;
+    const w=ms=>new Promise((res,rej)=>setTimeout(()=>R.tok===t?res():rej(STOP),RM?Math.min(ms,80):ms));
+    try{await o.steps[R.i](w);}catch(e){if(e!==STOP)throw e;return false;}finally{if(R.tok===t)R.busy=false;}
+    if(R.tok!==t)return false;R.i++;
+    if(R.i>=n){R.cur=-1;mark();o.cap.innerHTML='<b>Done.</b>'+(o.doneTxt||'Change the options and press Play again.');}else mark();
+    return true;};
+  R.reset=()=>{R.tok++;R.i=0;R.cur=-1;R.busy=false;o.init();mark();o.cap.innerHTML=o.startTxt||'<b>Ready.</b>Press Play to watch every step, or Step to go one at a time.';};
+  R.play=async()=>{if(R.busy)return;if(R.i>=n)R.reset();while(R.i<n){const t=R.tok;if(!(await one()))return;
+    if(R.i<n){await new Promise(r=>setTimeout(r,RM?50:500));if(R.tok!==t)return;}}};
+  R.step=async()=>{if(R.busy)return;if(R.i>=n)R.reset();await one();};
+  $(o.id+'-play').onclick=R.play;$(o.id+'-step').onclick=R.step;$(o.id+'-reset').onclick=R.reset;
+  return R;};
+
+/* ---------- tabs ---------- */
+const tabs=['parity','block','checksum','echo','arq','check-digit'];
+const show=()=>{const h=location.hash.slice(1);const t=tabs.includes(h)?h:'parity';
+  document.querySelectorAll('section[data-tab]').forEach(s=>s.classList.toggle('on',s.dataset.tab===t));
+  document.querySelectorAll('#tabs a').forEach(a=>{if(a.getAttribute('href')==='#'+t)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
+  if(t==='arq')drawArq();};
+window.addEventListener('hashchange',show);
+
+/* ========== PARITY ========== */
+const P={d:[1,0,1,0,0,0,1],m:'even',tx:null,rx:null,done:false};
+let PS,PR;
+const pBit=()=>{const o=ones(P.d)%2;return P.m==='even'?o:1-o;};
+const parOk=a=>P.m==='even'?ones(a)%2===0:ones(a)%2===1;
+const mbs=(a,fl)=>a.map((b,i)=>`<span class="mb${i===a.length-1?' pp':''}${fl&&fl.has(i)?' f':''}">${b}</span>`).join('');
+const pDraw=()=>{
+  $('p-sb').innerHTML=P.d.map((b,i)=>`<button class="bit s${PS.cnt.has(i)?' cnt':''}" data-i="${i}" ${PS.lock?'disabled':''} aria-label="Data bit ${i+1}">${b}</button>`).join('')+`<span class="bit s p ro" title="Parity bit">${PS.pv??'?'}</span>`;
+  $('p-si').innerHTML=PS.info;
+  $('p-rb').innerHTML=P.rx?P.rx.map((b,i)=>`<button class="bit s${i===7?' p':''}${b!==P.tx[i]?' x':''}${PR.cnt.has(i)?' cnt':''}" data-i="${i}" ${P.done?'':'disabled'} aria-label="Received bit ${i+1}">${b}</button>`).join(''):'<span class="lab">Waiting for data…</span>';
+  $('p-ri').innerHTML=PR.info;};
+const pJudge=()=>{const n=ones(P.rx),fl=P.rx.filter((b,i)=>b!==P.tx[i]).length,wd=n%2?'odd':'even';
+  if(parOk(P.rx)&&!fl)verdict($('p-v'),'ok','Accepted',`${n} ones is ${wd}, which matches ${P.m} parity.`);
+  else if(!parOk(P.rx))verdict($('p-v'),'bad','Error detected',`${n} ones is ${wd}, but the protocol is ${P.m} parity. The receiver knows something is wrong, but not which bit.`);
+  else verdict($('p-v'),'warn','Accepted, but the data is wrong!',`${fl} bits changed, yet ${n} ones is still ${wd}. Parity can't detect an even number of errors.`);};
+const pRun=runner({id:'p',list:$('p-list'),cap:$('p-cap'),doneTxt:'Click bits in the receiver to try your own errors, or change the options and play again.',
+  init(){P.tx=null;P.rx=null;P.done=false;PS={cnt:new Set(),lock:false,pv:null,info:'Click bits to change the data.'};PR={cnt:new Set(),info:''};tag('p-sn');tag('p-rn');hidePkt($('p-lane'));hideV($('p-v'));pDraw();},
+  steps:[
+  async w=>{const pr=P.m.toUpperCase()+' parity';tag('p-sn',pr);await travel($('p-lane'),`Use ${P.m} parity?`,'',0,1,w);tag('p-rn',pr);await travel($('p-lane'),'Agreed ✓','ok',1,0,w);},
+  async w=>{PS.lock=true;let c=0;PS.info='Counting the 1s…';pDraw();
+    for(let i=0;i<7;i++){if(P.d[i]){c++;PS.cnt.add(i);PS.info=`Counting the 1s: <b>${c}</b>`;pDraw();await w(380);}}
+    const pv=pBit();await w(300);PS.pv=pv;P.tx=[...P.d,pv];
+    PS.info=`${c} ones is ${c%2?'odd':'even'}. For ${P.m} parity the parity bit is <b>${pv}</b>, giving ${c+pv} ones in total.`;pDraw();await w(1100);},
+  async w=>{PS.cnt.clear();pDraw();const nz=$('p-noise').value,rx=P.tx.slice(),fl=new Set();
+    if(nz==='1')fl.add(rnd(8));
+    if(nz==='2')pick(8,2).forEach(i=>fl.add(i));
+    if(nz==='swap'){let i,j,k=0;do{[i,j]=pick(8,2);k++;}while(P.tx[i]===P.tx[j]&&k<60);if(P.tx[i]!==P.tx[j]){fl.add(i);fl.add(j);}}
+    fl.forEach(i=>rx[i]^=1);
+    await travel($('p-lane'),mbs(P.tx),'',0,1,w,fl.size?p=>{p.innerHTML=mbs(rx,fl);}:null);
+    P.rx=rx;PR.info=fl.size?'Byte received (interference hit it on the way).':'Byte received.';pDraw();await w(500);},
+  async w=>{let c=0;for(let i=0;i<8;i++){if(P.rx[i]){c++;PR.cnt.add(i);PR.info=`Counting the 1s: <b>${c}</b>`;pDraw();await w(340);}}
+    PR.info=`${c} ones counted: ${c%2?'odd':'even'}. Protocol is ${P.m}.`;pDraw();pJudge();
+    if(!parOk(P.rx)){await w(1300);await travel($('p-lane'),'Error! Resend please','nak',1,0,w);await travel($('p-lane'),mbs(P.tx),'',0,1,w);
+      P.rx=P.tx.slice();PR.cnt.clear();PR.info=`Resent byte: ${ones(P.rx)} ones, ${ones(P.rx)%2?'odd':'even'} ✓`;pDraw();
+      verdict($('p-v'),'ok','Error detected, data resent','The first copy failed the parity check, so the receiver asked for it again. The resent byte passes.');}
+    P.done=true;pDraw();}
+  ]});
+$('p-sb').onclick=e=>{const b=e.target.closest('button.bit');if(!b||b.disabled)return;P.d[+b.dataset.i]^=1;pDraw();};
+$('p-rb').onclick=e=>{const b=e.target.closest('button.bit');if(!b||b.disabled)return;P.rx[+b.dataset.i]^=1;PR.cnt.clear();PR.info=`${ones(P.rx)} ones counted.`;pDraw();pJudge();};
+$('p-mode').onclick=e=>{const b=e.target.closest('button');if(!b)return;P.m=b.dataset.m;[...$('p-mode').children].forEach(x=>x.classList.toggle('on',x===b));pRun.reset();};
+$('p-noise').onchange=()=>pRun.reset();
+
+/* ========== PARITY BLOCK ========== */
+const B={tx:[],rx:null};let V;
+const bNew=()=>{const rows=[];for(let r=0;r<8;r++){const d=Array.from({length:7},()=>rnd(2));d.push(ones(d)%2);rows.push(d);}
+  rows.push(Array.from({length:8},(_,c)=>rows.reduce((a,r)=>a+r[c],0)%2));B.tx=rows;};
+const bBad=g=>({rows:g.map(r=>ones(r)%2===1),cols:Array.from({length:8},(_,c)=>g.reduce((a,r)=>a+r[c],0)%2===1)});
+const bDraw=()=>{const g=V.src==='tx'?B.tx:B.rx,rev=$('b-show').checked&&V.src==='rx';
+  $('b-who').textContent=V.src==='tx'?"Sender's block":"Receiver's block";
+  let h='<tr><th></th>'+[1,2,3,4,5,6,7].map(i=>`<th>Bit ${i}</th>`).join('')+'<th>P</th><th>Row</th></tr>';
+  g.forEach((r,ri)=>{h+=`<tr><th>${ri<8?'Byte '+(ri+1):'Parity byte'}</th>`+r.map((b,ci)=>{
+    const blank=(ri<8&&ci===7&&ri>=V.pRows)||(ri===8&&ci>=V.pCols);let c='bit';
+    if(ci===7||ri===8)c+=' p';if(ri===V.hr||ci===V.hc)c+=' scan';if(V.cross&&V.cross[0]===ri&&V.cross[1]===ci)c+=' cross';
+    if(rev&&b!==B.tx[ri][ci])c+=' x';
+    return `<td><button class="${c}" data-r="${ri}" data-c="${ci}" ${V.live?'':'disabled'} aria-label="Byte ${ri+1} bit ${ci+1}">${blank?'':b}</button></td>`;}).join('')+
+    `<td class="tick ${V.rowT[ri]===false?'no':'ok'}">${V.rowT[ri]==null?'':V.rowT[ri]?'✓':'✗'}</td></tr>`;});
+  h+='<tr><th>Column</th>'+V.colT.map(t=>`<td class="tick ${t===false?'no':'ok'}">${t==null?'':t?'✓':'✗'}</td>`).join('')+'<td></td></tr>';
+  $('b-grid').innerHTML=h;};
+const bLive=()=>{const {rows,cols}=bBad(B.rx);V.rowT=rows.map(b=>!b);V.colT=cols.map(b=>!b);
+  const nr=rows.filter(Boolean).length,nc=cols.filter(Boolean).length,ch=B.rx.flat().some((b,i)=>b!==B.tx.flat()[i]);
+  V.cross=nr===1&&nc===1?[rows.indexOf(true),cols.indexOf(true)]:null;bDraw();
+  if(!nr&&!nc)verdict($('b-v'),ch?'warn':'ok',ch?'Passed, but the data is wrong!':'All rows and columns pass',ch?'These errors cancel out in every row and column.':'Every byte and every column has an even number of 1s.');
+  else if(V.cross)verdict($('b-v'),'bad','Error located',`The bad row and bad column cross at the pulsing bit. Click it to correct it.`);
+  else if(!nr)verdict($('b-v'),'bad','Detected by the parity byte',`Every byte's parity bit looks fine, but ${nc} columns fail: two bits in one byte changed. The block is resent.`);
+  else verdict($('b-v'),'bad','Errors detected',`${nr} rows and ${nc} columns fail. Too many to pinpoint, so the block is resent.`);};
+const bRun=runner({id:'b',list:$('b-list'),cap:$('b-cap'),doneTxt:'Click any received bit to make your own errors, or press Play again.',
+  init(){B.rx=null;V={src:'tx',pRows:0,pCols:0,rowT:Array(9).fill(null),colT:Array(8).fill(null),hr:-1,hc:-1,cross:null,live:false};hidePkt($('b-lane'));hideV($('b-v'));bDraw();},
+  steps:[
+  async w=>{for(let r=0;r<8;r++){V.hr=r;V.pRows=r+1;bDraw();await w(300);}V.hr=-1;bDraw();},
+  async w=>{for(let c=0;c<8;c++){V.hc=c;V.pCols=c+1;bDraw();await w(300);}V.hc=-1;bDraw();},
+  async w=>{const nz=$('b-noise').value,rx=B.tx.map(r=>r.slice());
+    if(nz==='1')rx[rnd(9)][rnd(8)]^=1;
+    if(nz==='2'){const r=rnd(8);pick(8,2).forEach(c=>rx[r][c]^=1);}
+    await travel($('b-lane'),'▦ 9 bytes','',0,1,w,nz!=='none'?p=>{p.innerHTML='▦ <span class="f">9 bytes</span>';}:null);
+    B.rx=rx;V.src='rx';bDraw();await w(500);},
+  async w=>{const {rows}=bBad(B.rx);for(let r=0;r<9;r++){V.hr=r;V.rowT[r]=!rows[r];bDraw();await w(280);}V.hr=-1;bDraw();},
+  async w=>{const {cols}=bBad(B.rx);for(let c=0;c<8;c++){V.hc=c;V.colT[c]=!cols[c];bDraw();await w(280);}V.hc=-1;bDraw();},
+  async w=>{const {rows,cols}=bBad(B.rx),nr=rows.filter(Boolean).length,nc=cols.filter(Boolean).length;
+    if(nr===1&&nc===1){const r=rows.indexOf(true),c=cols.indexOf(true);V.cross=[r,c];bDraw();
+      verdict($('b-v'),'bad','Error located',`${r<8?'Byte '+(r+1):'The parity byte'} and ${c<7?'Bit '+(c+1):'the P column'} both fail. The wrong bit is where they cross.`);
+      await w(1600);B.rx[r][c]^=1;V.cross=null;V.rowT=Array(9).fill(true);V.colT=Array(8).fill(true);bDraw();
+      verdict($('b-v'),'ok','Corrected without resending',`The bit was flipped back from ${B.rx[r][c]^1} to ${B.rx[r][c]}. Every row and column now passes.`);}
+    else if(!nr&&!nc)verdict($('b-v'),'ok','All rows and columns pass','No errors, so the block is accepted.');
+    else{verdict($('b-v'),'bad',!nr?'Detected by the parity byte':'Errors detected',!nr?`Every byte's parity bit looks fine, but ${nc} columns fail. Two bits in one byte changed: the row checks missed it, the column checks didn't. It can't be pinpointed, so the block is resent.`:'Too many errors to pinpoint, so the block is resent.');
+      await w(1600);await travel($('b-lane'),'Resend please','nak',1,0,w);await travel($('b-lane'),'▦ 9 bytes','',0,1,w);
+      B.rx=B.tx.map(r=>r.slice());V.rowT=Array(9).fill(true);V.colT=Array(8).fill(true);bDraw();
+      verdict($('b-v'),'ok','Block resent','The resent block passes every row and column check.');}
+    V.live=true;bDraw();}
+  ]});
+$('b-grid').onclick=e=>{const b=e.target.closest('button.bit');if(!b||b.disabled)return;B.rx[+b.dataset.r][+b.dataset.c]^=1;bLive();};
+$('b-new').onclick=()=>{bNew();bRun.reset();};$('b-noise').onchange=()=>bRun.reset();$('b-show').onchange=bDraw;
+
+/* ========== CHECKSUM ========== */
+const C={tx:[],rx:null,cs:0,done:false};let CS,CR;
+const cMsg=()=>[...($('c-msg').value||'A')];
+const card=(code,show,cls,i,btn)=>`<${btn?'button':'div'} class="ch ${cls}" ${btn?'data-i="'+i+'"':''}><b>${esc(String.fromCharCode(code))}</b><span>${show?code:'·'}</span></${btn?'button':'div'}>`;
+const cDraw=()=>{
+  $('c-sc').innerHTML=C.tx.map((c,i)=>card(c,i<=CS.rev,i===CS.hl?'act':'',i)).join('')+(CS.cs!=null?`<div class="ch sum ${CS.mark||''}"><b>${CS.cs}</b><span>checksum</span></div>`:'');
+  $('c-ss').innerHTML=CS.line;
+  $('c-rc').innerHTML=C.rx?C.rx.map((c,i)=>card(c,i<=CR.rev,(c!==C.tx[i]?'x ':'')+(i===CR.hl?'act':''),i,C.done)).join('')+`<div class="ch sum"><b>${C.cs}</b><span>received</span></div>`+(CR.cs!=null?`<div class="ch sum ${CR.mark||''}"><b>${CR.cs}</b><span>calculated</span></div>`:''):'<span class="lab">Waiting for data…</span>';
+  $('c-rs').innerHTML=CR.line;};
+const sumUp=async(codes,S,w)=>{let t=0;const parts=[];for(let i=0;i<codes.length;i++){t+=codes[i];parts.push(codes[i]);S.rev=i;S.hl=i;S.line=`${parts.join(' + ')} = ${t}`;cDraw();await w(360);}
+  S.hl=-1;S.line+=` → ${t} MOD 100 = <b>${t%100}</b>`;S.cs=t%100;cDraw();await w(700);};
+const cJudge=()=>{const t=C.rx.reduce((a,b)=>a+b,0),cs=t%100,ch=C.rx.some((c,i)=>c!==C.tx[i]);CR.cs=cs;CR.rev=C.rx.length;CR.line=`${C.rx.join(' + ')} = ${t} → calculated ${cs}`;
+  CR.mark=cs===C.cs?'yes':'no';cDraw();
+  if(cs!==C.cs)verdict($('c-v'),'bad','Checksums don\'t match',`Calculated ${cs} but ${C.cs} was sent, so the data was corrupted in transmission.`);
+  else if(ch)verdict($('c-v'),'warn','Checksums match, but the data is wrong!',`The characters arrived in a different order, so the total is still ${t}. A simple sum can't detect this.`);
+  else verdict($('c-v'),'ok','Checksums match: accepted',`${cs} = ${C.cs}, so the data is accepted as accurate.`);
+  return cs===C.cs;};
+const pktTxt=(codes,fl)=>{const s=codes.map((c,i)=>fl&&fl.has(i)?`<span class="f">${esc(String.fromCharCode(c))}</span>`:esc(String.fromCharCode(c)));return (s.length>7?s.slice(0,6).join('')+'…':s.join(''))+` | ${C.cs}`;};
+const cRun=runner({id:'c',list:$('c-list'),cap:$('c-cap'),doneTxt:'Click a received character to corrupt it yourself, or press Play again.',
+  init(){C.tx=cMsg().map(c=>c.charCodeAt(0));C.cs=C.tx.reduce((a,b)=>a+b,0)%100;C.rx=null;C.done=false;CS={rev:-1,hl:-1,cs:null,line:'',mark:''};CR={rev:-1,hl:-1,cs:null,line:'',mark:''};hidePkt($('c-lane'));hideV($('c-v'));cDraw();},
+  steps:[
+  async w=>{CS.cs=null;await sumUp(C.tx,CS,w);},
+  async w=>{const nz=$('c-noise').value,rx=C.tx.slice(),fl=new Set();
+    if(nz==='1'){const i=rnd(rx.length);rx[i]=rx[i]>=90&&rx[i]<=92?rx[i]-2:rx[i]+1+rnd(3);if(rx[i]>126)rx[i]=65;fl.add(i);}
+    if(nz==='swap'&&rx.length>1){let i,j,k=0;do{[i,j]=pick(rx.length,2);k++;}while(rx[i]===rx[j]&&k<60);[rx[i],rx[j]]=[rx[j],rx[i]];if(rx[i]!==rx[j]){fl.add(i);fl.add(j);}}
+    await travel($('c-lane'),pktTxt(C.tx),'',0,1,w,fl.size?p=>{p.innerHTML=pktTxt(rx,fl);}:null);C.rx=rx;cDraw();await w(500);},
+  async w=>{await sumUp(C.rx,CR,w);},
+  async w=>{CS.mark='yes';cDraw();await w(300);const ok=cJudge();
+    if(!ok){await w(1400);await travel($('c-lane'),'Error! Resend please','nak',1,0,w);await travel($('c-lane'),pktTxt(C.tx),'',0,1,w);C.rx=C.tx.slice();cJudge();
+      verdict($('c-v'),'ok','Error detected, data resent','The first checksums didn\'t match, so the receiver asked again. The resent data\'s checksum matches.');}
+    C.done=true;cDraw();}
+  ]});
+$('c-msg').oninput=()=>{$('c-msg').value=$('c-msg').value.replace(/[^\x20-\x7e]/g,'');cRun.reset();};
+$('c-noise').onchange=()=>cRun.reset();
+$('c-rc').onclick=e=>{const b=e.target.closest('button.ch');if(!b)return;const i=+b.dataset.i;C.rx[i]=C.rx[i]>=126?65:C.rx[i]+1;cJudge();};
+
+/* ========== ECHO ========== */
+const E={m:'',a:'',b:''};
+const corrupt=s=>{const a=[...s];const idx=a.map((c,i)=>c===' '?-1:i).filter(i=>i>=0);const i=idx.length?idx[rnd(idx.length)]:0;let c;do{c=String.fromCharCode(65+rnd(26));}while(c===a[i]);a[i]=c;return a.join('');};
+const diff=(s,o,upto=1e9)=>[...s].map((c,i)=>i>upto?esc(c):c!==o[i]?`<span class="bad">${esc(c)}</span>`:(upto<1e9?`<span class="good">${esc(c)}</span>`:esc(c))).join('');
+const ePk=(s,o)=>{const t=s.length>8?s.slice(0,7):s;return diff(t,o)+(s.length>8?'…':'');};
+const eRun=runner({id:'e',list:$('e-list'),cap:$('e-cap'),
+  init(){E.m=$('e-msg').value||'HELLO';E.a='';E.b='';$('e-o').textContent=E.m;$('e-a').textContent='–';$('e-b').textContent='–';hidePkt($('e-lane'));hideV($('e-v'));},
+  steps:[
+  async w=>{const nz=$('e-noise').value;E.a=nz==='out'?corrupt(E.m):E.m;
+    await travel($('e-lane'),esc(E.m.length>8?E.m.slice(0,7)+'…':E.m),'',0,1,w,nz==='out'?p=>{p.innerHTML=ePk(E.a,E.m);}:null);$('e-a').innerHTML=diff(E.a,E.m);await w(300);},
+  async w=>{const nz=$('e-noise').value;E.b=nz==='back'?corrupt(E.a):E.a;
+    await travel($('e-lane'),ePk(E.a,E.m),'',1,0,w,nz==='back'?p=>{p.innerHTML=ePk(E.b,E.m);}:null);$('e-b').textContent=E.b;await w(300);},
+  async w=>{for(let i=0;i<E.b.length;i++){$('e-b').innerHTML=diff(E.b,E.m,i);await w(200);}
+    if(E.b===E.m)verdict($('e-v'),'ok','Echo matches the original','The source knows the data arrived correctly.');
+    else verdict($('e-v'),'bad','Echo doesn\'t match','The source sees an error, but it can\'t tell whether it happened on the way there or on the way back.');},
+  async w=>{if(E.b===E.m){verdict($('e-v'),'ok','Echo matches: nothing to resend','The data arrived correctly first time.');return;}
+    const where=$('e-noise').value==='out'?'on the way <i>there</i>, so the destination really did have bad data':'on the way <i>back</i>: the destination actually had the right data all along';
+    await travel($('e-lane'),esc(E.m.length>8?E.m.slice(0,7)+'…':E.m),'',0,1,w);E.a=E.m;$('e-a').innerHTML=diff(E.a,E.m);
+    await travel($('e-lane'),esc(E.m.length>8?E.m.slice(0,7)+'…':E.m),'',1,0,w);E.b=E.m;$('e-b').innerHTML=diff(E.b,E.m,99);
+    verdict($('e-v'),'ok','Data resent: echo now matches',`This time the error happened ${where}. The source couldn't know that, so it resent anyway.`);}
+  ]});
+$('e-msg').oninput=()=>eRun.reset();$('e-noise').onchange=()=>eRun.reset();
+
+/* ========== ARQ ========== */
+const FAULTS=[['none','No problem'],['lost','Block lost'],['bad','Block corrupted'],['acklost','ACK lost']];
+const defaults=['none','lost','none','acklost'];
+$('a-f').innerHTML=defaults.map((d,i)=>`<label for="a-f${i}">Block ${i+1}<select id="a-f${i}">${FAULTS.map(([v,t])=>`<option value="${v}"${v===d?' selected':''}>${t}</option>`).join('')}</select></label>`).join('');
+const events=()=>{const ev=[];for(let i=0;i<4;i++){const f=$('a-f'+i).value,n=i+1;
+  if(f==='lost')ev.push({t:'data',n,lost:1,s:'send'},{t:'timeout',n,s:'timeout'});
+  if(f==='bad')ev.push({t:'data',n,bad:1,s:'send'},{t:'note',n,txt:'Check fails: no ACK',s:'wait'},{t:'timeout',n,s:'timeout'});
+  if(f==='acklost')ev.push({t:'data',n,s:'send'},{t:'ack',n,lost:1,s:'wait'},{t:'timeout',n,s:'timeout'},{t:'data',n,s:'send'},{t:'note',n,txt:'Duplicate: discarded',s:'wait'},{t:'ack',n,s:'ack'});
+  else ev.push({t:'data',n,s:'send'},{t:'ack',n,s:'ack'});}
+  ev.push({t:'end',s:'end'});return ev;};
+let A={ev:events(),shown:0,timer:null};
+const drawArq=()=>{const s=$('a-svg'),W=s.clientWidth||600,dy=40,top=40,ev=A.ev,H=top+ev.length*dy+10;s.setAttribute('height',H);s.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  const narrow=W<520,xL=narrow?44:90,xR=W-(narrow?44:90),mid=(xL+xR)/2;
+  let g=`<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="var(--co)"/></marker><marker id="ahg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="var(--ok)"/></marker></defs>`;
+  g+=`<line x1="${xL}" y1="28" x2="${xL}" y2="${H-6}" stroke="var(--ink)" stroke-width="2"/><line x1="${xR}" y1="28" x2="${xR}" y2="${H-6}" stroke="var(--ink)" stroke-width="2"/>`;
+  g+=`<text x="${xL}" y="18" text-anchor="middle">Sender</text><text x="${xR}" y="18" text-anchor="middle">Receiver</text>`;
+  ev.slice(0,A.shown).forEach((e,i)=>{const y=top+i*dy,y2=y+dy-12;
+    if(e.t==='data'){const ex=e.lost?mid:xR,ey=e.lost?(y+y2)/2:y2,col=e.bad?'var(--bad)':'var(--co)';
+      g+=`<line x1="${xL}" y1="${y}" x2="${ex}" y2="${ey}" stroke="${col}" stroke-width="2.5" ${e.lost?'':'marker-end="url(#ah)"'}/>`;
+      if(e.lost)g+=`<text x="${ex+4}" y="${ey+5}" style="fill:var(--bad)">✕ lost</text>`;
+      g+=`<text x="${(xL+ex)/2}" y="${(y+ey)/2-7}" text-anchor="middle">${narrow?'Block ':'Data block '}${e.n}${e.bad?(narrow?' ✗':' (corrupted)'):''}</text>`;}
+    if(e.t==='ack'){const ex=e.lost?mid:xL,ey=e.lost?(y+y2)/2:y2;
+      g+=`<line x1="${xR}" y1="${y}" x2="${ex}" y2="${ey}" stroke="var(--ok)" stroke-width="2.5" ${e.lost?'':'marker-end="url(#ahg)"'}/>`;
+      if(e.lost)g+=`<text x="${ex-4}" y="${ey+5}" text-anchor="end" style="fill:var(--bad)">lost ✕</text>`;
+      g+=`<text x="${(xR+ex)/2}" y="${(y+ey)/2-7}" text-anchor="middle" style="fill:var(--ok)">ACK ${e.n}</text>`;}
+    if(e.t==='timeout')g+=`<circle cx="${xL}" cy="${y+8}" r="6" fill="var(--warn)"/><text x="${xL+12}" y="${y+13}" style="fill:var(--warn)">Timeout: resend block ${e.n}</text>`;
+    if(e.t==='note')g+=`<text x="${xR-12}" y="${y+13}" text-anchor="end" style="fill:var(--bad)">${e.txt}</text>`;
+    if(e.t==='end')g+=`<text x="${mid}" y="${y+14}" text-anchor="middle" style="fill:var(--ok)">Transmission complete</text>`;});
+  s.innerHTML=g;
+  const cur=A.shown?ev[A.shown-1].s:'';document.querySelectorAll('#a-flow li').forEach(li=>li.classList.toggle('on',li.dataset.s===cur));};
+const arqRO=new ResizeObserver(()=>drawArq());arqRO.observe($('a-svg'));
+const aReset=()=>{clearInterval(A.timer);A={ev:events(),shown:0,timer:null};drawArq();};
+$('a-f').onchange=aReset;
+$('a-run').onclick=()=>{aReset();A.timer=setInterval(()=>{A.shown++;drawArq();if(A.shown>=A.ev.length)clearInterval(A.timer);},800);};
+$('a-skip').onclick=()=>{aReset();A.shown=A.ev.length;drawArq();};
+
+/* ========== CHECK DIGIT ========== */
+const D={orig:'9780306406157'};let DV;
+const L=['0001101','0011001','0010011','0111101','0100011','0110001','0101111','0111011','0110111','0001011'];
+const R=L.map(p=>[...p].map(b=>b==='1'?'0':'1').join('')),G=R.map(p=>[...p].reverse().join(''));
+const PAR=['LLLLLL','LLGLGG','LLGGLG','LLGGGL','LGLLGG','LGGLLG','LGGGLL','LGLGLG','LGLGGL','LGGLGL'];
+const ean=c=>{const d=[...c].map(Number);let s='101';for(let i=1;i<7;i++)s+=(PAR[d[0]][i-1]==='L'?L:G)[d[i]];s+='01010';for(let i=7;i<13;i++)s+=R[d[i]];s+='101';
+  const W=s.length+22,H=70;let r='';[...s].forEach((b,i)=>{if(b==='1'){const guard=i<3||(i>=45&&i<50)||i>=92;r+=`<rect x="${i+11}" y="4" width="1" height="${guard?H-6:H-16}" fill="#000"/>`;}});
+  const t=(x,str)=>`<text x="${x}" y="${H+4}" font-family="JetBrains Mono,monospace" font-size="9" text-anchor="middle" fill="#000">${str}</text>`;
+  return `<svg viewBox="0 0 ${W} ${H+8}" xmlns="http://www.w3.org/2000/svg">${r}${t(5,d[0])}${t(35,d.slice(1,7).join(''))}${t(82,d.slice(7).join(''))}</svg>`;};
+const dCalc=()=>{const v=$('d-code').value,d=[...v].map(Number),w=d.map((_,i)=>i%2?3:1),prods=d.slice(0,12).map((x,i)=>x*w[i]),sum=prods.reduce((a,b)=>a+b,0);return {v,d,w,prods,sum,rem:sum%10,exp:(10-sum%10)%10};};
+const dDraw=()=>{const {v,d,w,prods,sum,rem,exp}=dCalc();
+  const bad=new Set();if(d.length===13&&d[12]!==exp)[...v].forEach((c,i)=>{if(c!==D.orig[i])bad.add(i);});
+  const td=(x,i,cls)=>`<td class="${cls||''}">${x}</td>`;
+  $('d-tab').innerHTML=`<tr><th>Digit</th>${d.map((x,i)=>td(x,i,(i===12?'chk ':'')+(bad.has(i)?'x ':'')+(i===DV.hl?'act':''))).join('')}</tr>`+
+    `<tr><th>× weight</th>${d.map((x,i)=>td(i<12&&i<=DV.prod?w[i]:'',i,(i===12?'chk ':'')+(i===DV.hl?'act':''))).join('')}</tr>`+
+    `<tr><th>= product</th>${d.map((x,i)=>td(i<12?(i<=DV.prod?prods[i]:''):(DV.chk?exp:'?'),i,(i===12?'chk ':'')+(i===DV.hl?'act':''))).join('')}</tr>`;
+  if(d.length<13){$('d-sum').textContent=`Need 13 digits (${d.length} so far).`;$('d-bar').innerHTML='';verdict($('d-v'),'warn','Incomplete code','A digit is missing. The length check alone catches this one.');return;}
+  let s='';if(DV.sum!=null)s=DV.sum;if(DV.mod)s+=` → ${sum} MOD 10 = ${rem}`;if(DV.chk)s+=` → check digit = ${rem?'10 − '+rem+' = ':''}${exp}`;
+  $('d-sum').innerHTML=s;$('d-bar').innerHTML=ean(v);};
+const dJudge=()=>{const {d,exp}=dCalc();if(d.length<13)return;
+  if(d[12]===exp)verdict($('d-v'),'ok','Valid code',`The calculated check digit ${exp} matches the last digit ${d[12]}.`);
+  else verdict($('d-v'),'bad','Invalid: re-enter or re-scan',`The calculated check digit is ${exp}, but the code ends in ${d[12]}. The code was entered wrongly.`);};
+const full=()=>{const c=dCalc();DV={prod:11,hl:-1,sum:`Sum = ${c.sum}`,mod:true,chk:true};};
+const dRun=runner({id:'d',list:$('d-list'),cap:$('d-cap'),startTxt:'<b>Ready.</b>Press Play to watch the check digit being calculated.',doneTxt:'Try "Mistype a digit" or "Swap two neighbours", then play again.',
+  init(){full();dDraw();dJudge();},
+  steps:[
+  async w=>{hideV($('d-v'));DV={prod:-1,hl:-1,sum:null,mod:false,chk:false};dDraw();if(dCalc().d.length<13)return;for(let i=0;i<12;i++){DV.prod=i;DV.hl=i;dDraw();await w(320);}DV.hl=-1;dDraw();},
+  async w=>{const {prods}=dCalc();let t=0;for(let i=0;i<12;i++){t+=prods[i];DV.hl=i;DV.sum=`Sum = ${prods.slice(0,i+1).join(' + ')} = ${t}`;dDraw();await w(250);}DV.hl=-1;DV.sum=`Sum = ${t}`;dDraw();},
+  async w=>{DV.mod=true;dDraw();await w(700);},
+  async w=>{DV.chk=true;DV.hl=12;dDraw();await w(900);DV.hl=-1;dDraw();},
+  async w=>{const l=$('d-laser');l.classList.remove('go');void l.offsetWidth;l.classList.add('go');await w(1400);DV.hl=12;dDraw();dJudge();await w(600);DV.hl=-1;dDraw();}
+  ]});
+const dSet=v=>{$('d-code').value=v;dRun.reset();};
+$('d-code').oninput=()=>{const v=$('d-code').value.replace(/\D/g,'').slice(0,13);if(v!==$('d-code').value)$('d-code').value=v;dRun.reset();};
+$('d-pre').onchange=()=>{D.orig=$('d-pre').value;dSet(D.orig);};
+$('d-typo').onclick=()=>{const a=[...D.orig],i=rnd(12);let n;do{n=String(rnd(10));}while(n===a[i]);a[i]=n;dSet(a.join(''));};
+$('d-swap').onclick=()=>{const a=[...D.orig];let i,k=0;do{i=rnd(12);k++;}while(a[i]===a[i+1]&&k<60);[a[i],a[i+1]]=[a[i+1],a[i]];dSet(a.join(''));};
+$('d-fix').onclick=()=>dSet(D.orig);
+$('d-code').value=D.orig;
+
+/* ---------- boot ---------- */
+bNew();pRun.reset();bRun.reset();cRun.reset();eRun.reset();dRun.reset();A.shown=A.ev.length;show();
+}
+</script>
+</body>
+</html>
