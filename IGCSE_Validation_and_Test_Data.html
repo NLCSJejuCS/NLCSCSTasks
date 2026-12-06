@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data Types, Test Data and Validation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--ink:light-dark(#141414,#eeeae4);--panel:light-dark(#ffffff,#221f1c);--line:light-dark(#cfcac2,#3a3530);--soft:light-dark(#6b655d,#a69f95);--acc:light-dark(#c8371e,#ef6a4f);--accbg:light-dark(#fbe3dd,#3d211b);--read:light-dark(#fff1c2,#3b3218);--code:light-dark(#f6f4f0,#1b1917)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip;font-variant-ligatures:none}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-variant-ligatures:none}
+button,select,input{font:inherit;color:inherit}
+button{min-height:44px;padding:0 16px;border:1px solid var(--ink);background:var(--panel);border-radius:8px;cursor:pointer}
+button:hover{background:var(--accbg)}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default;background:var(--panel)}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(20px,3vw,40px) max(4vw,16px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+header h1{font-size:clamp(32px,4.4vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0 0 6px;text-wrap:balance}
+header p{margin:0;color:var(--soft);max-width:66ch}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0 4px}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.bench{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px;margin-top:16px;align-items:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+.card h2{font-size:18px;margin:0 0 10px;letter-spacing:-.01em}
+.rule{font-size:15px;color:var(--soft);margin:0 0 10px}.rule b{color:var(--ink)}
+.defs{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.def{border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:4px;background:var(--code)}
+.def>code{font-weight:600;font-size:16px;color:var(--acc)}
+.def p{margin:0;font-size:15px}
+.def span{font-size:13px;color:var(--soft)}
+.def .big{color:var(--ink);font-weight:600}
+.hint{font-size:14px;color:var(--soft);margin:0}
+/* sticky bar */
+.bar{position:sticky;top:0;z-index:5;grid-column:1 / -1;padding:12px 16px;box-shadow:0 6px 16px -10px rgba(0,0,0,.35)}
+.barhead{display:flex;gap:12px;align-items:center;margin-bottom:10px}
+.barhead h2{margin:0;flex:none}
+.prog{display:flex;flex-wrap:nowrap;gap:6px;overflow-x:auto;padding:2px}
+.chip{flex:none;font:14px "JetBrains Mono",monospace;border:1px solid var(--line);border-radius:999px;padding:4px 10px;background:var(--panel);white-space:nowrap}
+.chip.done{color:var(--soft)}.chip.done::before{content:"\2713  "}
+.chip.now{border:2px solid var(--acc);color:var(--acc);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.chip.start{border-style:dashed;color:var(--soft)}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ctrl .grow{flex:1}
+.ctrl label{display:flex;align-items:center;gap:8px;font-size:15px;min-height:44px}
+.ctrl input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
+.ctrl select,.ctrl input[type=number]{min-height:44px;border:1px solid var(--ink);border-radius:8px;background:var(--panel);padding:0 10px;font-size:16px}
+.ctrl input[type=number]{width:5.5em}
+.progress{font-size:14px;color:var(--soft);white-space:nowrap}
+details{border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:10px;background:var(--panel)}
+summary{cursor:pointer;font-weight:600;min-height:28px}
+.edit{grid-column:1 / -1;margin:0}
+/* picture */
+.vis{overflow-x:auto;padding:4px 0}
+.vis svg{display:block;width:100%;height:auto;margin:0 auto}
+svg text{font-family:"JetBrains Mono",ui-monospace,monospace}
+.nbox{fill:var(--panel);stroke:var(--ink);stroke-width:2}
+.ndiv{stroke:var(--ink);stroke-width:1.5}
+.nval{font-size:19px;font-weight:600;fill:var(--ink);text-anchor:middle;dominant-baseline:central}
+.nnull{font-size:11px;fill:var(--soft);text-anchor:middle;dominant-baseline:central}
+.flab{font-size:10px;fill:var(--soft);text-anchor:middle}
+.lbl{font-size:13px;font-weight:600;fill:var(--ink);text-anchor:middle}
+.lbl.head{fill:var(--acc)}
+.lbl.chg{text-decoration:underline}
+.lline{stroke:var(--soft);stroke-width:1.5}
+.arr{fill:none;stroke:var(--ink);stroke-width:2}
+.arr.prev{stroke-dasharray:6 4}
+.arr.chg{stroke:var(--acc);stroke-width:3.5}
+.dot{fill:var(--ink)}
+.gone{opacity:.4}
+.gone .nbox{stroke-dasharray:5 4}
+.gcap{font-size:11px;fill:var(--soft);text-anchor:middle}
+.empty{font-size:15px;fill:var(--soft)}
+.a-in{animation:fadeIn .6s ease-out}
+.a-read .nbox{animation:pulse .9s ease-out}
+@keyframes fadeIn{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:none}}
+@keyframes pulse{0%,60%{fill:var(--read);stroke:var(--acc);stroke-width:4}100%{}}
+.cur .nbox{stroke-width:3.5}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--soft);margin-top:6px}
+.legend span{display:flex;align-items:center;gap:6px}
+.logical{margin:10px 0 0;font-size:15px}.logical b{font-family:"JetBrains Mono",monospace}
+/* code side */
+.side{display:flex;flex-direction:column;gap:14px}
+h3.sub{font-size:15px;margin:0 0 8px}h3.sub span{font-weight:400;color:var(--soft);font-size:13px}
+.fields{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.fields span{font:14px "JetBrains Mono",monospace;border:1px solid var(--line);border-radius:6px;padding:3px 8px;white-space:nowrap}
+.fields span.chg{border-color:var(--acc);background:var(--accbg)}
+pre.code{margin:0;padding:10px 0;background:var(--code);border:1px solid var(--line);border-radius:10px;font-size:13px;line-height:1.65;overflow-x:auto}
+pre.code div{padding:0 12px;border-left:4px solid transparent;white-space:pre}
+pre.code div.hl{background:var(--accbg);border-left-color:var(--acc);font-weight:600}
+pre.code .k{color:var(--acc)}pre.code .cm{color:var(--soft);font-weight:400}
+pre.cls{margin-bottom:14px}
+.say{min-height:3.2em;margin:0;font-size:17px}
+.predict{border:2px dashed var(--acc);border-radius:10px;padding:12px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:10px}
+.predict p{margin:0;font-weight:600}
+.out{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;align-items:center;font-size:14px;margin-top:8px}
+.retv{font:600 20px "JetBrains Mono",monospace;min-width:3ch;display:inline-block;padding:2px 10px;border-radius:6px;background:var(--code);border:1px solid var(--line)}
+.retv.pop{animation:popv .6s ease-out}
+@keyframes popv{0%{transform:scale(.6);background:var(--acc);color:#fff}100%{transform:none}}
+.console{font:14px "JetBrains Mono",monospace;white-space:pre;min-height:1.5em;background:var(--code);border:1px solid var(--line);border-radius:6px;padding:2px 8px;overflow-x:auto}
+.scroll{overflow-x:auto}
+table.trace{border-collapse:collapse;width:100%;font-size:14px}
+table.trace th,table.trace td{border:1px solid var(--line);padding:6px 8px;text-align:left;white-space:nowrap}
+table.trace th{background:var(--code);font-weight:600}
+table.trace td.n{text-align:right;color:var(--soft)}
+table.trace tr.new td{background:var(--accbg)}
+table.trace td.mono{font-family:"JetBrains Mono",monospace}
+/* practice */
+#view-practice h2{font-size:24px;letter-spacing:-.01em;margin:0 0 10px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;margin-top:16px}
+table.cmp{border-collapse:collapse;width:100%;font-size:15px}
+table.cmp th,table.cmp td{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:top}
+details pre{background:var(--code);padding:10px;border-radius:8px;font-size:13.5px;overflow-x:auto}
+.gloss{display:flex;flex-wrap:wrap;gap:8px}
+.gloss span{border:1px solid var(--line);border-radius:8px;padding:4px 10px;background:var(--panel);font-size:15px}
+@media(max-width:900px){.bench,.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.bar .ctrl button{padding:0 11px}.bar h2{display:none}.bar{padding:10px}.ctrl .grow{display:none}.card{padding:14px}.vis svg{min-width:560px}table.cmp{font-size:13px}}
+
+/* Lesson pages: one stage at a time, like slides, with activities that check themselves. */
+.stagenav{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-bottom:1px solid var(--line);margin-top:16px}
+.stagenav .pills{display:flex;gap:6px;flex-wrap:wrap;flex:1}
+.pill{min-height:40px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--panel);font-size:14px}
+.pill[aria-current=step]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+.stage{margin-top:18px}
+.stage h2.big{font-size:clamp(26px,3vw,34px);margin:0 0 6px;letter-spacing:-.01em}
+.lead{font-size:18px;margin:0 0 16px;max-width:70ch}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+.tcard{border:1px solid var(--line);border-top:5px solid var(--acc);border-radius:12px;padding:12px 14px;background:var(--panel)}
+.tcard h3{margin:0 0 4px;font-size:18px}
+.tcard .names{font:13px "JetBrains Mono",monospace;color:var(--soft);margin:0 0 6px}
+.tcard p{margin:4px 0 0;font-size:15px}
+.tcard .eg{font-family:"JetBrains Mono",monospace;font-size:14px;background:var(--code);border-radius:6px;padding:2px 6px;display:inline-block;margin-top:6px}
+.tip{border:2px dashed var(--acc);border-radius:12px;padding:12px 14px;margin-top:16px;font-size:16px;background:var(--panel)}
+.tip b{color:var(--acc)}
+.steps{margin:0 0 14px;padding-left:22px;font-size:16px}
+.steps li{margin:2px 0}
+/* match up */
+.match{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
+.mi{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--panel)}
+.mi .q{font-weight:600;margin-bottom:6px}
+.opts{display:flex;flex-wrap:wrap;gap:6px}
+.opts button{min-height:36px;padding:0 10px;font:13px "JetBrains Mono",monospace;border-color:var(--line)}
+.opts button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.mi .fb{font-size:14px;margin-top:6px;min-height:0}
+.mi.ok{border:2px solid #2f7d4f}.mi.ok .fb::before{content:"✓ ";font-weight:700;color:#2f7d4f}
+.mi.bad{border:2px solid var(--acc)}.mi.bad .fb::before{content:"✗ ";font-weight:700;color:var(--acc)}
+.score{font-weight:600;font-size:17px}
+/* number line */
+.line{margin:16px 0 6px}
+.line svg{display:block;width:100%;height:auto;max-width:860px}
+.zone{font:600 13px "Schibsted Grotesk",sans-serif;text-anchor:middle}
+.lbl{font:12px "JetBrains Mono",monospace;text-anchor:middle;fill:var(--ink)}
+.tick{stroke:var(--ink);stroke-width:1.5}
+.verdict{font-size:18px;font-weight:600;margin:10px 0 0;min-height:1.6em}
+.hist{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.hist span{font:13px "JetBrains Mono",monospace;border:1px solid var(--line);border-radius:999px;padding:3px 10px;background:var(--panel)}
+.tag-n{border-left:5px solid #2f7d4f!important;border-top-color:#2f7d4f!important}.tag-a{border-left:5px solid var(--acc)!important}.tag-e{border-left:5px solid #b88a12!important;border-top-color:#b88a12!important}.tag-b{border-left:5px solid #3b6fb6!important;border-top-color:#3b6fb6!important}
+.line{overflow-x:auto}
+/* table activity */
+table.act{border-collapse:collapse;width:100%;font-size:15px}
+table.act th,table.act td{border:1px solid var(--line);padding:8px;vertical-align:top;text-align:left}
+table.act th{background:var(--code)}
+table.act input{width:100%;min-height:40px;border:1px solid var(--ink);border-radius:6px;padding:0 8px;font:15px "JetBrains Mono",monospace;background:var(--panel)}
+table.act .fb{font-size:13px;margin-top:4px}
+table.act td.ok input{border:2px solid #2f7d4f}table.act td.ok .fb::before{content:"✓ ";color:#2f7d4f;font-weight:700}
+table.act td.bad input{border:2px solid var(--acc)}table.act td.bad .fb::before{content:"✗ ";color:var(--acc);font-weight:700}
+/* form */
+.form{display:grid;gap:12px;max-width:640px}
+.field label{display:block;font-weight:600;margin-bottom:4px}
+.field input{width:100%;min-height:44px;border:1px solid var(--ink);border-radius:8px;padding:0 10px;font:16px "JetBrains Mono",monospace;background:var(--panel)}
+.field .rule{font-size:13px;margin:4px 0 0}
+.checks{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.checks span{font-size:13px;border-radius:999px;padding:2px 10px;border:1px solid var(--line)}
+.checks .p{border-color:#2f7d4f}.checks .p::before{content:"✓ ";color:#2f7d4f;font-weight:700}
+.checks .f{border-color:var(--acc);background:var(--accbg)}.checks .f::before{content:"✗ ";color:var(--acc);font-weight:700}
+/* scenarios */
+.scen{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--panel);margin-bottom:10px}
+.scen .q{font-weight:600;margin-bottom:6px}
+.scen.ok{border:2px solid #2f7d4f}.scen.part{border:2px solid #b88a12}
+.scen .fb{font-size:14px;margin-top:6px}
+textarea{width:100%;min-height:70px;border:1px solid var(--ink);border-radius:8px;padding:8px 10px;font:15px "Schibsted Grotesk",sans-serif;background:var(--panel);color:var(--ink)}
+.term{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--panel);margin-bottom:10px}
+.term .q{font-weight:600;margin-bottom:6px}
+.model{margin-top:8px;font-size:15px;border-left:4px solid var(--acc);padding:4px 10px;background:var(--code)}
+.navbtns{display:flex;justify-content:space-between;margin-top:22px;gap:10px}
+.demo{display:grid;gap:10px;max-width:520px}
+.dm{font-size:17px;font-weight:600;min-height:1.6em}
+@media(max-width:600px){.line svg{min-width:640px}.stagenav .pills{flex-wrap:nowrap;overflow-x:auto}.pill{flex:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<h1>Data types, test data and validation</h1>
+<p>IGCSE Computer Science, Paper 2. Work through the stages in order. Every activity checks your answers.</p>
+</header>
+<nav class="stagenav" aria-label="Lesson stages"><div class="pills"></div><button data-go="prev">Back</button><button data-go="next">Next</button></nav>
+
+<!-- 1 -->
+<section class="stage" data-title="Data types">
+<h2 class="big">1. Data types</h2>
+<p class="lead">Every piece of data in a program has a <b>data type</b>. The type decides what values it can hold and what you can do with it.</p>
+<div class="grid">
+<div class="tcard"><h3>STRING</h3><p class="names">Python str · Java String</p><p>Text: a mix of letters, symbols and digits.</p><span class="eg">"Jeju" "NLCS-2024"</span></div>
+<div class="tcard"><h3>INTEGER</h3><p class="names">Python int · Java int</p><p>A <b>whole number</b>, positive or negative.</p><span class="eg">15  -3  0</span></div>
+<div class="tcard"><h3>REAL</h3><p class="names">Python float · Java double / float</p><p>A number with a <b>decimal</b> part.</p><span class="eg">3.75  -0.5</span></div>
+<div class="tcard"><h3>CHAR</h3><p class="names">Java char · Python: a 1-letter str</p><p>A <b>single</b> character.</p><span class="eg">'M'  'F'  '7'</span></div>
+<div class="tcard"><h3>BOOLEAN</h3><p class="names">Python bool · Java boolean</p><p>Only two values: <b>TRUE</b> or <b>FALSE</b>.</p><span class="eg">TRUE  FALSE</span></div>
+</div>
+<div class="tip"><b>Top tip:</b> if you will never do maths with it, store it as a <b>STRING</b>. Phone numbers, passport numbers and ID codes are STRINGs: they can start with 0, or contain letters.</div>
+<p class="hint" style="margin-top:12px">The IGCSE pseudocode names are STRING, INTEGER, REAL, CHAR and BOOLEAN.</p>
+</section>
+
+<!-- 2 -->
+<section class="stage" data-title="Match up" hidden>
+<h2 class="big">2. Match up the data type</h2>
+<ol class="steps"><li>Choose the best data type for each item.</li><li>Press <b>Check my answers</b>.</li><li>Read the reason for any you got wrong.</li></ol>
+<div class="match" id="match"></div>
+<div class="ctrl" style="margin-top:14px"><button data-a="mcheck">Check my answers</button><button data-a="mreset">Reset</button><span class="score" id="mscore"></span></div>
+</section>
+
+<!-- 3 -->
+<section class="stage" data-title="Test data" hidden>
+<h2 class="big">3. Test data</h2>
+<p class="lead"><b>Test data</b> is the data you enter to test that a program works. There are <b>four</b> types. Example: a program that accepts test marks as a percentage, <b>0 to 100</b>.</p>
+<div class="grid">
+<div class="tcard tag-n"><h3>Normal</h3><p>Data the program <b>should accept</b>. Check that it is processed correctly.</p><span class="eg">10  25  63  89</span></div>
+<div class="tcard tag-a"><h3>Abnormal</h3><p>Data the program <b>should reject</b>: invalid values, or the wrong type.</p><span class="eg">-1  101  200  "ten"</span></div>
+<div class="tcard tag-e"><h3>Extreme</h3><p>The <b>largest and smallest</b> values that are still accepted. They are still normal data.</p><span class="eg">0  100</span></div>
+<div class="tcard tag-b"><h3>Boundary</h3><p>Pairs at each edge: the <b>last value accepted</b> and the <b>first value rejected</b>.</p><span class="eg">0 and -1   100 and 101</span></div>
+</div>
+<div class="line" id="line"></div>
+<p class="hint">For <b>text</b>, the limits are about <b>length</b>. If a name can be 1 to 20 characters, the extremes are a 1-character name and a 20-character name.</p>
+<div class="card" style="margin-top:16px">
+<h2>Try it: what type of test data is this?</h2>
+<div class="ctrl"><label for="tscen">Program</label><select id="tscen"></select><label for="tval">Value</label><input id="tval" type="text" style="min-height:44px;border:1px solid var(--ink);border-radius:8px;padding:0 10px;font:16px 'JetBrains Mono',monospace;width:9em" value="101"><button data-a="ttest">Test it</button></div>
+<p class="verdict" id="tverdict" aria-live="polite"></p>
+<div class="hist" id="thist"></div>
+</div>
+</section>
+
+<!-- 4 -->
+<section class="stage" data-title="Choose test data" hidden>
+<h2 class="big">4. Which type of test data?</h2>
+<ol class="steps"><li>For each program, type one value of each type.</li><li>For <b>Boundary</b>, type a <b>pair</b>: the last accepted value and the first rejected value, e.g. <code>100, 101</code>.</li><li>For the password, type a password; its <b>length</b> is what matters.</li><li>Press <b>Check</b>.</li></ol>
+<div class="scroll"><table class="act" id="tdtable"></table></div>
+<div class="ctrl" style="margin-top:12px"><button data-a="tdcheck">Check</button><button data-a="tdshow">Show example answers</button></div>
+</section>
+
+<!-- 5 -->
+<section class="stage" data-title="Validation checks" hidden>
+<h2 class="big">5. Validation checks</h2>
+<p class="lead"><b>Validation</b> is an automatic check by the computer that data is <b>reasonable</b> and follows the rules. It aims to stop invalid data being entered.</p>
+<div class="grid">
+<div class="tcard"><h3>Range check</h3><p>Between a lower and an upper limit.</p><span class="eg">&gt;= 0 AND &lt;= 100</span></div>
+<div class="tcard"><h3>Length check</h3><p>The right number of characters: exactly, or at most / at least.</p><span class="eg">password 5 to 10 chars</span></div>
+<div class="tcard"><h3>Type check</h3><p>The right data type.</p><span class="eg">digits only for age</span></div>
+<div class="tcard"><h3>Presence check</h3><p>Something has been entered: the field is not left empty.</p><span class="eg">name is required</span></div>
+<div class="tcard"><h3>Format check</h3><p>Characters in the right pattern and order.</p><span class="eg">dd/mm/yyyy   XXX999</span></div>
+<div class="tcard"><h3>Check digit</h3><p>An extra digit worked out from the others, to catch typing errors in codes.</p><span class="eg">ISBN, barcodes</span></div>
+<div class="tcard"><h3>Lookup / existence check</h3><p>The value is in a list of allowed values.</p><span class="eg">'D' or 'B' only</span></div>
+</div>
+<div class="card" style="margin-top:16px">
+<h2>Try it: a sign-up form</h2>
+<p class="hint" style="margin-bottom:10px">Type good and bad data. Press <b>Validate</b> to see which checks pass or fail.</p>
+<div class="form" id="vform"></div>
+<div class="ctrl" style="margin-top:12px"><button data-a="validate">Validate</button></div>
+</div>
+</section>
+
+<!-- 6 -->
+<section class="stage" data-title="Which checks?" hidden>
+<h2 class="big">6. Which validation checks?</h2>
+<ol class="steps"><li>Choose every check you would use for each one. Some need more than one.</li><li>Press <b>Check</b>.</li></ol>
+<div id="scens"></div>
+<div class="ctrl" style="margin-top:6px"><button data-a="scheck">Check</button><span class="score" id="sscore"></span></div>
+</section>
+
+<!-- 7 -->
+<section class="stage" data-title="Verification" hidden>
+<h2 class="big">7. Verification</h2>
+<p class="lead">Validation can only check that data is <b>reasonable</b>. <b>Verification</b> checks that data has been <b>copied or typed correctly</b>.</p>
+<div class="grid">
+<div class="tcard"><h3>Double entry</h3><p>The data is typed in <b>twice</b> and the computer compares the two. If they do not match, it must be entered again.</p><span class="eg">new password + confirm</span></div>
+<div class="tcard"><h3>Visual check</h3><p>The user <b>reads the data on screen</b>, compares it with the original, and confirms it is correct.</p><span class="eg">"Is this correct? Yes / No"</span></div>
+</div>
+<div class="card" style="margin-top:16px">
+<h2>Try it: double entry</h2>
+<div class="demo"><div class="field"><label for="pw1">New password</label><input id="pw1" type="text" autocomplete="off"></div><div class="field"><label for="pw2">Type it again</label><input id="pw2" type="text" autocomplete="off"></div><button data-a="verify">Save password</button><p class="dm" id="vmsg" aria-live="polite"></p></div>
+</div>
+<div class="tip"><b>Why we need both:</b> a student aged 16 types <b>15</b>. A range check (11 to 18) <b>accepts</b> it: it is reasonable. Only verification would catch that it is wrong.</div>
+<div class="scroll" style="margin-top:16px"><table class="cmp"><thead><tr><th></th><th>Validation</th><th>Verification</th></tr></thead><tbody>
+<tr><th>Question it answers</th><td>Is the data reasonable and sensible?</td><td>Is the data the same as the original?</td></tr>
+<tr><th>Who does it</th><td>The computer, automatically</td><td>The computer compares two entries, or a person checks</td></tr>
+<tr><th>Methods</th><td>range, length, type, presence, format, check digit</td><td>double entry, visual check</td></tr>
+<tr><th>Can it prove the data is correct?</th><td>No</td><td>No, but it catches copying and typing errors</td></tr>
+</tbody></table></div>
+</section>
+
+<!-- 8 -->
+<section class="stage" data-title="Explain it" hidden>
+<h2 class="big">8. Explain in your own words</h2>
+<p class="lead">Write a short answer for each, then press <b>Show model answer</b> and compare. Saying it to a partner first helps.</p>
+<div id="terms"></div>
+<div class="card" style="margin-top:16px">
+<h2>Exam-style questions</h2>
+<details><summary>1. A program accepts the number of hours a student sleeps in a day, from 0 to 24 (whole hours). Give one example of normal, abnormal, extreme and boundary test data. [4]</summary><p>Normal: any of 1 to 23, e.g. 8. Abnormal: e.g. 30, -5 or "eight". Extreme: 0 or 24. Boundary: 24 and 25, or 0 and -1.</p></details>
+<details><summary>2. Describe the difference between validation and verification. [2]</summary><p>Validation is an automatic check that data is reasonable or follows rules, e.g. a range check. Verification checks that data has been entered or copied correctly, e.g. double entry or a visual check.</p></details>
+<details><summary>3. A part number must be in the form XXX999 (three capital letters then three digits). Identify two validation checks for it and say what each would check. [4]</summary><p>Format check: three letters followed by three digits, in that order. Length check: exactly 6 characters. (Also accept presence check: something has been entered.)</p></details>
+<details><summary>4. A user sets a new password. Explain how double entry verification would be used. [2]</summary><p>The user types the password twice. The computer compares the two entries, and if they are different the user is asked to enter it again.</p></details>
+<details><summary>5. State the most suitable data type for: (a) a phone number, (b) whether a student is a boarder, (c) the cost of a meal. [3]</summary><p>(a) STRING: no maths, may start with 0. (b) BOOLEAN (or CHAR 'D'/'B'). (c) REAL.</p></details>
+</div>
+<div class="card" style="margin-top:16px"><h2>Key words</h2><div class="gloss"><span><b>data type</b> 데이터 유형</span><span><b>integer</b> 정수</span><span><b>real</b> 실수</span><span><b>string</b> 문자열</span><span><b>character</b> 문자</span><span><b>Boolean</b> 참/거짓</span><span><b>test data</b> 테스트 데이터</span><span><b>normal</b> 정상</span><span><b>abnormal</b> 비정상</span><span><b>extreme</b> 극단값</span><span><b>boundary</b> 경계값</span><span><b>validation</b> 유효성 검사</span><span><b>verification</b> 검증</span><span><b>range</b> 범위</span><span><b>presence</b> 존재</span><span><b>format</b> 형식</span><span><b>double entry</b> 이중 입력</span><span><b>visual check</b> 육안 확인</span></div></div>
+</section>
+
+<div class="navbtns"><button data-go="prev">Back</button><button data-go="next">Next</button></div>
+</div>
+
+<script>
+{
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- stage navigation ---------- */
+const stages=$$('.stage');let cur=0;
+$('.pills').innerHTML=stages.map((s,i)=>`<button class="pill" data-n="${i}">${i+1}. ${esc(s.dataset.title)}</button>`).join('');
+function go(n){cur=Math.max(0,Math.min(stages.length-1,n));stages.forEach((s,i)=>s.hidden=i!==cur);
+ $$('.pill').forEach((b,i)=>{if(i===cur)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current')});
+ $$('[data-go=prev]').forEach(b=>b.disabled=cur===0);$$('[data-go=next]').forEach(b=>b.disabled=cur===stages.length-1);
+ try{history.replaceState(null,'','#'+(cur+1))}catch(_){} window.scrollTo({top:0})}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.n!==undefined)go(+b.dataset.n);if(b.dataset.go==='prev')go(cur-1);if(b.dataset.go==='next')go(cur+1)});
+document.addEventListener('keydown',e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;if(e.key==='ArrowRight')go(cur+1);if(e.key==='ArrowLeft')go(cur-1)});
+
+/* ---------- 2. match up ---------- */
+const TYPES=['STRING','INTEGER','REAL','CHAR','BOOLEAN'];
+const MATCH=[['Address',['STRING'],'Letters, digits and spaces mixed: text.'],
+ ['Employed (yes or no)',['BOOLEAN'],'Only two possible values.'],
+ ['Married (yes or no)',['BOOLEAN'],'Only two possible values.'],
+ ['Single (yes or no)',['BOOLEAN'],'Only two possible values.'],
+ ['Percentage',['REAL','INTEGER'],'REAL if it can be 62.5; INTEGER is fine if it is always whole.'],
+ ['Age (in years)',['INTEGER'],'A whole number you might do maths with.'],
+ ['Family name',['STRING'],'Text.'],
+ ['Apartment number',['INTEGER','STRING'],'INTEGER if always a number; STRING if it can be like "12B".'],
+ ['Brand name',['STRING'],'Text.'],
+ ['ID number',['STRING','INTEGER'],'Usually STRING: IDs can start with 0 or contain letters, and you never add them up.'],
+ ['Cost',['REAL'],'Money has a decimal part, e.g. 4.50.'],
+ ['Spouse (their name)',['STRING'],'A name is text.'],
+ ['Team',['STRING'],'A team name is text.'],
+ ['Male (\'M\') or Female (\'F\')',['CHAR'],'A single character.'],
+ ['Day or Boarder',['CHAR','BOOLEAN','STRING'],'CHAR \'D\' or \'B\' is neat; BOOLEAN (isBoarder) works too.'],
+ ['Tax',['REAL'],'Money: decimal.'],
+ ['Height',['REAL'],'Measurements usually have decimals, e.g. 1.68 m.'],
+ ['Distance',['REAL'],'A measurement: decimal.'],
+ ['Room number',['STRING','INTEGER'],'STRING if it can be like "B12"; INTEGER if always a number.'],
+ ['Passport number',['STRING'],'Contains letters and no maths is done with it.']];
+const mchoice={};
+function drawMatch(){$('#match').innerHTML=MATCH.map(([q],i)=>`<div class="mi" id="mi${i}"><div class="q">${esc(q)}</div><div class="opts">${TYPES.map(t=>`<button data-m="${i}" data-t="${t}" aria-pressed="${mchoice[i]===t}">${t}</button>`).join('')}</div><div class="fb"></div></div>`).join('')}
+drawMatch();
+$('#match').addEventListener('click',e=>{const b=e.target.closest('button[data-m]');if(!b)return;const i=b.dataset.m;mchoice[i]=b.dataset.t;
+ $$(`#mi${i} button`).forEach(x=>x.setAttribute('aria-pressed',String(x===b)));const card=$(`#mi${i}`);card.classList.remove('ok','bad');card.querySelector('.fb').textContent=''});
+function mcheck(){let ok=0,done=0;MATCH.forEach(([q,acc,why],i)=>{const c=$(`#mi${i}`),fb=c.querySelector('.fb');c.classList.remove('ok','bad');if(!mchoice[i]){fb.textContent='';return}done++;
+ if(acc.includes(mchoice[i])){ok++;c.classList.add('ok');fb.textContent=(acc.length>1?`Accepted. Best: ${acc[0]}. `:'')+why}else{c.classList.add('bad');fb.textContent=`Better: ${acc.join(' or ')}. ${why}`}});
+ $('#mscore').textContent=`${ok} out of ${MATCH.length} correct${done<MATCH.length?` (${MATCH.length-done} not answered)`:''}`}
+
+/* ---------- 3. number line + tester ---------- */
+const SCEN={pct:{name:'Test mark, 0 to 100 (whole numbers)',min:0,max:100,kind:'num'},score:{name:'Test score out of 20',min:0,max:20,kind:'num'},sleep:{name:'Hours slept in a day, 0 to 24',min:0,max:24,kind:'num'},
+ level:{name:'Attainment level, 1 to 9',min:1,max:9,kind:'num'},pass:{name:'Password, 5 to 10 characters',min:5,max:10,kind:'len'}};
+function lineSVG(min,max,unit){const W=860,y=60;
+ return `<svg viewBox="0 0 ${W} 136" role="img" aria-label="Number line showing abnormal, boundary, extreme and normal zones">
+ <rect x="20" y="${y-18}" width="150" height="36" style="fill:var(--accbg);stroke:var(--acc)"/><text class="zone" x="95" y="${y+5}" style="fill:var(--acc)">ABNORMAL</text>
+ <rect x="690" y="${y-18}" width="150" height="36" style="fill:var(--accbg);stroke:var(--acc)"/><text class="zone" x="765" y="${y+5}" style="fill:var(--acc)">ABNORMAL</text>
+ <rect x="170" y="${y-18}" width="520" height="36" style="fill:light-dark(#e3efe5,#1d3324);stroke:#2f7d4f"/><text class="zone" x="430" y="${y+5}" style="fill:#2f7d4f">NORMAL</text>
+ <rect x="170" y="${y-18}" width="44" height="36" style="fill:light-dark(#f4e6b8,#3a3115);stroke:#b88a12"/><rect x="646" y="${y-18}" width="44" height="36" style="fill:light-dark(#f4e6b8,#3a3115);stroke:#b88a12"/>
+ <text class="zone" x="192" y="${y-26}" style="fill:#b88a12">EXTREME</text><text class="zone" x="668" y="${y-26}" style="fill:#b88a12">EXTREME</text>
+ <path d="M148,${y+30} h66" style="stroke:#3b6fb6;stroke-width:4"/><path d="M646,${y+30} h66" style="stroke:#3b6fb6;stroke-width:4"/>
+ <text class="lbl" x="148" y="${y+48}">${min-1}</text><text class="lbl" x="192" y="${y+48}">${min}</text><text class="lbl" x="668" y="${y+48}">${max}</text><text class="lbl" x="712" y="${y+48}">${max+1}</text>
+ <text class="zone" x="181" y="${y+66}" style="fill:#3b6fb6">BOUNDARY</text><text class="zone" x="679" y="${y+66}" style="fill:#3b6fb6">BOUNDARY</text>
+ ${unit?`<text class="lbl" x="430" y="${y+48}" style="fill:var(--soft)">${esc(unit)}</text>`:''}</svg>`}
+$('#line').innerHTML=lineSVG(0,100,'percentage');
+$('#tscen').innerHTML=Object.entries(SCEN).map(([k,s])=>`<option value="${k}">${esc(s.name)}</option>`).join('');
+function classify(sc,raw){const s=SCEN[sc];let v;
+ if(s.kind==='len'){v=raw.length;const L=`${raw.length} characters`;
+  if(v===s.min||v===s.max)return ['e',`${L}: EXTREME (accepted). It is also the accepted half of a BOUNDARY pair.`];
+  if(v===s.min-1||v===s.max+1)return ['b',`${L}: BOUNDARY (rejected): the first length past the limit.`];
+  if(v>s.min&&v<s.max)return ['n',`${L}: NORMAL (accepted).`];return ['a',`${L}: ABNORMAL (rejected).`]}
+ if(raw.trim()===''||isNaN(Number(raw)))return ['a',`"${raw}": ABNORMAL (rejected): it is not a number, so a type check would fail.`];
+ v=Number(raw);if(!Number.isInteger(v))return ['a',`${v}: ABNORMAL (rejected): this program only accepts whole numbers.`];
+ if(v===s.min||v===s.max)return ['e',`${v}: EXTREME (accepted): the ${v===s.min?'smallest':'largest'} allowed value. It is also the accepted half of a BOUNDARY pair.`];
+ if(v===s.min-1||v===s.max+1)return ['b',`${v}: BOUNDARY (rejected): the first value past the limit. It is also abnormal.`];
+ if(v>s.min&&v<s.max)return ['n',`${v}: NORMAL (accepted).`];return ['a',`${v}: ABNORMAL (rejected): outside ${s.min} to ${s.max}.`]}
+function ttest(){const sc=$('#tscen').value,raw=$('#tval').value;const [t,msg]=classify(sc,raw);$('#tverdict').textContent=msg;
+ const h=$('#thist');h.insertAdjacentHTML('afterbegin',`<span class="tag-${t}">${esc(SCEN[sc].kind==='len'?`"${raw}"`:raw||'(empty)')}: ${({n:'normal',a:'abnormal',e:'extreme',b:'boundary'})[t]}</span>`)}
+$('#tscen').addEventListener('change',()=>{const s=SCEN[$('#tscen').value];$('#line').innerHTML=lineSVG(s.min,s.max,s.kind==='len'?'number of characters':'');$('#tval').value=s.kind==='len'?'abc':'';$('#tverdict').textContent=''});
+$('#tval').addEventListener('keydown',e=>{if(e.key==='Enter')ttest()});
+
+/* ---------- 4. table ---------- */
+const TD=['level','pass','sleep'],ROWS=[['n','Normal'],['a','Abnormal'],['e','Extreme'],['b','Boundary']];
+$('#tdtable').innerHTML=`<thead><tr><th></th>${TD.map(k=>`<th>${esc(SCEN[k].name)}</th>`).join('')}</tr></thead><tbody>${ROWS.map(([r,n])=>`<tr><th>${n}</th>${TD.map(k=>`<td id="td-${r}-${k}"><input aria-label="${n} data for ${esc(SCEN[k].name)}"><div class="fb"></div></td>`).join('')}</tr>`).join('')}</tbody>`;
+function judge(r,k,raw){const s=SCEN[k];if(raw.trim()==='')return null;
+ if(r==='b'){const parts=raw.split(',').map(x=>x.trim());if(parts.length!==2)return [false,'Type two values separated by a comma, e.g. the last accepted and the first rejected.'];
+  const val=x=>s.kind==='len'?x.length:Number(x);const [p,q]=parts.map(val);if(parts.some(x=>s.kind!=='len'&&(x===''||isNaN(Number(x)))))return [false,'Both values must be numbers.'];
+  const ok=(p===s.min&&q===s.min-1)||(q===s.min&&p===s.min-1)||(p===s.max&&q===s.max+1)||(q===s.max&&p===s.max+1);
+  return ok?[true,`Good pair${s.kind==='len'?` (lengths ${p} and ${q})`:''}.`]:[false,`A boundary pair is ${s.kind==='len'?'lengths ':''}${s.min} and ${s.min-1}, or ${s.max} and ${s.max+1}.`]}
+ const [t]=classify(k,raw);const want={n:'n',a:'a',e:'e'}[r];
+ if(r==='a'&&(t==='a'||t==='b'))return [true,'Rejected: abnormal.'];
+ if(t===want)return [true,({n:'Accepted: normal.',e:'Accepted: an extreme value.'})[r]||'Correct.'];
+ const what={n:'normal (accepted, not at the limits)',a:'abnormal (rejected)',e:'extreme (accepted, at a limit)',b:'a rejected boundary value'}[t];
+ return [false,`That is ${what}.${s.kind==='len'?` Its length is ${raw.length}.`:''}`]}
+function tdcheck(){ROWS.forEach(([r])=>TD.forEach(k=>{const td=$(`#td-${r}-${k}`),v=td.querySelector('input').value,res=judge(r,k,v);td.classList.remove('ok','bad');td.querySelector('.fb').textContent='';if(!res)return;td.classList.add(res[0]?'ok':'bad');td.querySelector('.fb').textContent=res[1]}))}
+const EX={level:{n:'5',a:'12',e:'1',b:'9, 10'},pass:{n:'tiger12',a:'cat',e:'apple',b:'abcdefghij, abcdefghijk'},sleep:{n:'8',a:'30',e:'24',b:'24, 25'}};
+function tdshow(){ROWS.forEach(([r])=>TD.forEach(k=>{$(`#td-${r}-${k} input`).value=EX[k][r]}));tdcheck()}
+
+/* ---------- 5. form ---------- */
+const FIELDS=[{id:'fname',label:'Name',hint:'Required, letters only, up to 20 characters',v:'Minji Kim',checks:v=>[['Presence',v.trim()!==''],['Type: letters only',/^[A-Za-z][A-Za-z '\-]*$/.test(v.trim())||v.trim()===''],['Length: up to 20',v.length<=20]]},
+ {id:'fage',label:'Age',hint:'Students are aged 11 to 18',v:'15',checks:v=>[['Presence',v.trim()!==''],['Type: whole number',/^-?\d+$/.test(v.trim())],['Range: 11 to 18',/^-?\d+$/.test(v.trim())&&+v>=11&&+v<=18]]},
+ {id:'fphone',label:'Phone number',hint:'11 digits, e.g. 01012345678',v:'010123456789',checks:v=>[['Presence',v.trim()!==''],['Type: digits only',/^\d+$/.test(v.trim())],['Length: exactly 11',v.trim().length===11]]},
+ {id:'fdob',label:'Date of birth',hint:'dd/mm/yyyy',v:'5/3/2010',checks:v=>[['Presence',v.trim()!==''],['Format: dd/mm/yyyy',/^\d{2}\/\d{2}\/\d{4}$/.test(v.trim())]]},
+ {id:'fpart',label:'Part number',hint:'XXX999: three capital letters, then three digits',v:'ABC123',checks:v=>[['Presence',v.trim()!==''],['Length: exactly 6',v.trim().length===6],['Format: XXX999',/^[A-Z]{3}\d{3}$/.test(v.trim())]]},
+ {id:'fboard',label:'Day or Boarder',hint:"Type D or B",v:'X',checks:v=>[['Presence',v.trim()!==''],['Lookup: D or B only',['D','B'].includes(v.trim())]]}];
+$('#vform').innerHTML=FIELDS.map(f=>`<div class="field"><label for="${f.id}">${f.label}</label><input id="${f.id}" value="${esc(f.v)}" autocomplete="off"><p class="hint rule">${esc(f.hint)}</p><div class="checks" id="${f.id}-c"></div></div>`).join('');
+function validate(){FIELDS.forEach(f=>{const v=$('#'+f.id).value;$('#'+f.id+'-c').innerHTML=f.checks(v).map(([n,ok])=>`<span class="${ok?'p':'f'}">${esc(n)}</span>`).join('')})}
+
+/* ---------- 6. scenarios ---------- */
+const CHK=['Range','Length','Type','Presence','Format'];
+const SC=[['a. Entering a telephone number.',['Presence','Length','Type'],['Format'],'Presence (not empty), length (right number of digits), type (digits only). Format is fine too if it has a pattern like 010-1234-5678.'],
+ ['b. Entering a student\'s name.',['Presence','Type'],['Length'],'Presence and type (letters only). A length check (e.g. up to 30 characters) is also good.'],
+ ['c. Entering a part number in the form XXX999 (X is a letter, 9 is a digit).',['Format'],['Length','Presence'],'Format checks the letters-then-digits pattern. Length (exactly 6) and presence also work.'],
+ ['d. A user enters 101 for a percentage score.',['Range'],['Type'],'Range: 101 is above the upper limit of 100.'],
+ ['e. The user leaves the phone number empty.',['Presence'],[],'Presence: nothing was entered.'],
+ ['f. Entering 15 digits for a phone number.',['Length'],[],'Length: too many characters.'],
+ ['g. Entering text when asked for a number.',['Type'],[],'Type: the data is the wrong type.']];
+const sel=SC.map(()=>new Set());
+$('#scens').innerHTML=SC.map(([q],i)=>`<div class="scen" id="sc${i}"><div class="q">${esc(q)}</div><div class="opts">${CHK.map(c=>`<button data-s="${i}" data-c="${c}" aria-pressed="false">${c}</button>`).join('')}</div><div class="fb"></div></div>`).join('');
+$('#scens').addEventListener('click',e=>{const b=e.target.closest('button[data-s]');if(!b)return;const s=sel[b.dataset.s],c=b.dataset.c;s.has(c)?s.delete(c):s.add(c);b.setAttribute('aria-pressed',String(s.has(c)));$(`#sc${b.dataset.s}`).classList.remove('ok','part')});
+function scheck(){let full=0;SC.forEach(([q,need,also,why],i)=>{const s=sel[i],box=$(`#sc${i}`),fb=box.querySelector('.fb');box.classList.remove('ok','part');
+ const missing=need.filter(c=>!s.has(c)),wrong=[...s].filter(c=>!need.includes(c)&&!also.includes(c));
+ if(!s.size){fb.textContent='';return}
+ if(!missing.length&&!wrong.length){full++;box.classList.add('ok');fb.textContent='✓ '+why}
+ else{box.classList.add('part');fb.textContent=`${missing.length?`Also needed: ${missing.join(', ')}. `:''}${wrong.length?`Not the best fit: ${wrong.join(', ')}. `:''}${why}`}});
+ $('#sscore').textContent=`${full} out of ${SC.length} fully correct`}
+
+/* ---------- 7. verification ---------- */
+function verify(){const a=$('#pw1').value,b=$('#pw2').value,m=$('#vmsg');
+ if(!a||!b){m.textContent='Type the password in both boxes.';return}
+ m.textContent=a===b?'✓ The two entries match, so the password is saved.':'✗ The entries do not match. Please type the password again in both boxes.'}
+
+/* ---------- 8. terms ---------- */
+const TERMS=[['Validation','An automatic check by the computer that data is reasonable and follows set rules, e.g. a range check. It cannot tell if the data is actually correct.'],
+ ['Verification','Checking that data has been entered or copied correctly, by double entry or a visual check.'],
+ ['Range check','Checks that a value is between a lower and an upper limit, e.g. 0 to 100.'],
+ ['Length check','Checks the number of characters: exactly, at least or at most a certain number.'],
+ ['Type check','Checks that the data is the right data type, e.g. a whole number for age.'],
+ ['Presence check','Checks that data has been entered and the field is not empty.'],
+ ['Format check','Checks that the characters are in the right pattern, e.g. dd/mm/yyyy or XXX999.']];
+$('#terms').innerHTML=TERMS.map(([t,m],i)=>`<div class="term"><div class="q">${t}</div><textarea aria-label="Your explanation of ${t}" placeholder="Your words..."></textarea><div class="ctrl" style="margin-top:6px"><button data-model="${i}">Show model answer</button></div><div class="model" id="model${i}" hidden>${esc(m)}</div></div>`).join('');
+$('#terms').addEventListener('click',e=>{const b=e.target.closest('button[data-model]');if(!b)return;const m=$('#model'+b.dataset.model);m.hidden=!m.hidden;b.textContent=m.hidden?'Show model answer':'Hide model answer'});
+
+document.addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(!b)return;
+ ({mcheck,mreset(){Object.keys(mchoice).forEach(k=>delete mchoice[k]);drawMatch();$('#mscore').textContent=''},ttest,tdcheck,tdshow,validate,scheck,verify})[b.dataset.a]?.()});
+validate();
+go(Math.max(0,(parseInt(location.hash.slice(1),10)||1)-1));
+}
+</script>
+</body>
+</html>
