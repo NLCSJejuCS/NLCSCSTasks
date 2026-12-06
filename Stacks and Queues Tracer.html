@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stacks and Queues Tracer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday learning: a calm working bench for tracing code
+   IDEA the exam trace table and the array in memory, side by side, moving one line at a time
+   PICTURE the live array (a vertical tube for the stack, a strip of slots for the queue) with moving pointers
+   COLOUR stone ground, black ink, white panels, brick accent for "now"
+   TYPE Schibsted Grotesk + JetBrains Mono for code
+   LAYOUT laptop: picture left, code right, trace table across; phone: title, picture, controls, code, table */
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--ink:light-dark(#141414,#eeeae4);--panel:light-dark(#ffffff,#221f1c);--line:light-dark(#cfcac2,#3a3530);--soft:light-dark(#6b655d,#a69f95);--acc:light-dark(#c8371e,#ef6a4f);--accbg:light-dark(#fbe3dd,#3d211b);--read:light-dark(#fff1c2,#3b3218);--rowH:48px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip;font-variant-ligatures:none}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-variant-ligatures:none}
+button,select,input{font:inherit;color:inherit}
+button{min-height:44px;padding:0 16px;border:1px solid var(--ink);background:var(--panel);border-radius:8px;cursor:pointer}
+button:hover{background:var(--accbg)}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default;background:var(--panel)}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(20px,3vw,40px) max(4vw,16px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header h1{font-size:clamp(32px,4.4vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0 0 6px;text-wrap:balance}
+header p{margin:0;color:var(--soft);max-width:62ch}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0 4px}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.tabs button span{font-weight:400;opacity:.8}
+</style>
+<div class="wrap">
+<header>
+<h1>Stacks and queues, step by step</h1>
+<p>Watch each operation run one line of Java at a time. The array, the pointers and the trace table all update together. IB Computer Science B2.2.3 and B2.2.4.</p>
+<nav class="tabs" role="tablist" aria-label="Choose a data structure">
+<button role="tab" id="tab-stack" aria-selected="true" data-tab="stack">Stack <span>(LIFO)</span></button>
+<button role="tab" id="tab-queue" aria-selected="false" data-tab="queue">Queue <span>(FIFO)</span></button>
+<button role="tab" id="tab-practice" aria-selected="false" data-tab="practice">Compare and practise</button>
+</nav>
+</header>
+
+<style>
+.bench{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:20px;margin-top:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+.card h2{font-size:18px;margin:0 0 10px;letter-spacing:-.01em}
+.rule{font-size:15px;color:var(--soft);margin:0 0 14px}
+.rule b{color:var(--ink)}
+.vis{position:relative;display:flex;justify-content:center;padding:8px 0}
+.tube{position:relative;--cw:140px;width:calc(var(--cw) + 170px);padding-bottom:var(--rowH)}
+.tube .cells{display:flex;flex-direction:column;width:var(--cw)}
+.cell{height:var(--rowH);display:grid;grid-template-columns:44px 1fr;align-items:center;border:2px solid var(--ink);border-top-width:1px;border-bottom-width:1px;background:var(--panel);position:relative}
+.cell .idx{font:13px "JetBrains Mono",monospace;color:var(--soft);padding-left:6px}
+.cell .val{font:600 22px "JetBrains Mono",monospace;text-align:center;padding-right:44px}
+.cell.live .val{color:var(--ink)}
+.cell.live{background:light-dark(#f4f1ec,#2b2723)}
+.cell.ghost .val{color:var(--soft);opacity:.55;text-decoration:line-through}
+.cell.ghost::after{content:"old";position:absolute;right:6px;font-size:11px;color:var(--soft)}
+.cells .cell:first-child{border-top-width:2px}.cells .cell:last-child{border-bottom-width:4px}
+.a-in{animation:dropIn .55s ease-out}
+.q .a-in{animation:slideIn .55s ease-out}
+.a-read{animation:pulse .9s ease-out}
+.a-out .val{animation:fadeOut .7s ease-out}
+@keyframes dropIn{from{transform:translateY(-34px);opacity:0}to{transform:none;opacity:1}}
+@keyframes slideIn{from{transform:translateX(34px);opacity:0}to{transform:none;opacity:1}}
+@keyframes pulse{0%{box-shadow:inset 0 0 0 0 var(--acc);background:var(--read)}60%{box-shadow:inset 0 0 0 4px var(--acc);background:var(--read)}100%{box-shadow:none}}
+@keyframes fadeOut{from{opacity:1;text-decoration:none}to{opacity:.55}}
+.ptr{position:absolute;left:calc(var(--cw) + 8px);top:calc(var(--r,6) * var(--rowH));height:var(--rowH);display:flex;align-items:center;gap:6px;transition:top .45s ease;font-weight:700;color:var(--acc);white-space:nowrap}
+.ptr::before{content:"";width:22px;height:3px;background:currentColor;clip-path:none}
+.ptr .arrow{font-size:20px;line-height:1}
+.base{position:absolute;left:0;width:var(--cw);bottom:8px;text-align:center;font-size:13px;color:var(--soft)}
+.q{width:100%;padding:44px 0 50px;position:relative}
+.qcells{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border:2px solid var(--ink);border-radius:6px;overflow:hidden}
+.q .cell{height:64px;grid-template-columns:1fr;grid-template-rows:1fr auto;border:0;border-left:1px solid var(--ink)}
+.q .cell:first-child{border-left:0}
+.q .cell .val{padding:0;align-self:end}
+.q .cell .idx{text-align:center;padding:0 0 4px}
+.q .cell.ghost::after{top:4px;right:4px}
+.qp{position:absolute;left:calc((var(--c,0) + .5) * 100% / 6);transform:translateX(-50%);transition:left .45s ease;font-weight:700;white-space:nowrap;text-align:center;font-size:15px}
+.qp.f{top:4px;color:var(--acc)}
+.qp.r{bottom:4px;color:var(--ink)}
+.qp.dim{opacity:.55;font-weight:600}
+.wrapnote{font-size:13px;color:var(--soft);text-align:center;margin-top:2px}
+.logical{margin:12px 0 0;font-size:15px}
+.logical b{font-family:"JetBrains Mono",monospace}
+.err .vis{animation:shake .45s}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+</style>
+
+<section id="view-stack" class="bench" data-view="stack" aria-label="Stack tracer"></section>
+<section id="view-queue" class="bench" data-view="queue" aria-label="Queue tracer" hidden></section>
+
+<style>
+.side{display:flex;flex-direction:column;gap:14px}
+.fields{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.fields span{font:14px "JetBrains Mono",monospace;border:1px solid var(--line);border-radius:6px;padding:3px 8px;white-space:nowrap}
+.fields span.chg{border-color:var(--acc);background:var(--accbg)}
+pre.code{margin:0;padding:10px 0;background:light-dark(#f6f4f0,#1b1917);border:1px solid var(--line);border-radius:10px;font-size:13.5px;line-height:1.7;overflow-x:auto}
+pre.code div{padding:0 12px;border-left:4px solid transparent;white-space:pre}
+pre.code div.hl{background:var(--accbg);border-left-color:var(--acc);font-weight:600}
+pre.code .k{color:var(--acc)}
+pre.code .cm{color:var(--soft);font-weight:400}
+pre.cls{margin-bottom:14px;font-size:13px}
+h3.sub{font-size:15px;margin:0 0 8px}
+h3.sub span{font-weight:400;color:var(--soft);font-size:13px}
+.say{min-height:3.2em;margin:0;font-size:17px}
+.say.err{color:var(--acc);font-weight:600}
+.predict{border:2px dashed var(--acc);border-radius:10px;padding:12px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.predict p{margin:0;font-weight:600}
+.out{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;align-items:center;font-size:14px}
+.retv{font:600 22px "JetBrains Mono",monospace;min-width:3ch;display:inline-block;padding:2px 10px;border-radius:6px;background:light-dark(#f6f4f0,#1b1917);border:1px solid var(--line)}
+.retv.pop{animation:popv .6s ease-out}
+@keyframes popv{0%{transform:scale(.6);background:var(--acc);color:#fff}100%{transform:none}}
+.console{font:13px "JetBrains Mono",monospace;color:var(--acc);min-height:1.5em}
+</style>
+
+<style>
+.deck{display:contents}
+.bar{position:sticky;top:0;z-index:5;grid-column:1 / -1;padding:12px 16px;box-shadow:0 6px 16px -10px rgba(0,0,0,.35)}
+.barhead{display:flex;gap:12px;align-items:center;margin-bottom:10px}
+.barhead h2{margin:0;flex:none}
+.bar .prog{flex-wrap:nowrap;overflow-x:auto;padding:2px}
+.bar .chip{flex:none}
+.edit{grid-column:1 / -1;margin:0}
+.edit summary{font-weight:600}
+.defs{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.def{border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:4px;background:light-dark(#f6f4f0,#1b1917)}
+.def>code{font-weight:600;font-size:17px;color:var(--acc)}
+.def p{margin:0;font-size:15px}
+.def span{font-size:13px;color:var(--soft)}
+.def .warn{color:var(--ink)}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ctrl .grow{flex:1}
+.ctrl label{display:flex;align-items:center;gap:8px;font-size:15px;min-height:44px}
+.ctrl input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
+.ctrl select,.ctrl input[type=number]{min-height:44px;border:1px solid var(--ink);border-radius:8px;background:var(--panel);padding:0 10px;font-size:16px}
+.ctrl input[type=number]{width:5.5em}
+.prog{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:14px "JetBrains Mono",monospace;border:1px solid var(--line);border-radius:999px;padding:4px 10px;background:var(--panel);white-space:nowrap}
+.chip.done{color:var(--soft)}
+.chip.done::before{content:"\2713  "}
+.chip.now{border:2px solid var(--acc);color:var(--acc);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.prog .empty{color:var(--soft);font-size:14px}
+.progress{font-size:14px;color:var(--soft);white-space:nowrap}
+.scroll{overflow-x:auto}
+table.trace{border-collapse:collapse;width:100%;font-size:14px}
+table.trace th,table.trace td{border:1px solid var(--line);padding:6px 8px;text-align:left;white-space:nowrap}
+table.trace th{background:light-dark(#f6f4f0,#1b1917);font-weight:600}
+table.trace td.n{text-align:right;color:var(--soft)}
+table.trace tr.new td{background:var(--accbg)}
+table.trace td.mono{font-family:"JetBrains Mono",monospace}
+.hint{font-size:14px;color:var(--soft);margin:0}
+@media(max-width:860px){.bench{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.bar .ctrl button{padding:0 11px}.bar h2{display:none}.bar{padding:10px}:root{--rowH:42px}.tube{--cw:118px;width:calc(var(--cw) + 150px)}.ctrl .grow{display:none}.card{padding:14px}}
+</style>
+
+<style>
+#view-practice h2{font-size:24px;letter-spacing:-.01em;margin:0 0 10px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;margin-top:16px}
+table.cmp{border-collapse:collapse;width:100%;font-size:15px}
+table.cmp th,table.cmp td{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:top}
+table.cmp th{font-weight:600}
+details{border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:10px;background:var(--panel)}
+summary{cursor:pointer;font-weight:600;min-height:28px}
+details pre{background:light-dark(#f6f4f0,#1b1917);padding:10px;border-radius:8px;font-size:13.5px;overflow-x:auto}
+.gloss{display:flex;flex-wrap:wrap;gap:8px}
+.gloss span{border:1px solid var(--line);border-radius:8px;padding:4px 10px;background:var(--panel);font-size:15px}
+.gloss b{font-weight:600}
+@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table.cmp{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);font-weight:600}}
+</style>
+
+<section id="view-practice" data-view="practice" hidden>
+<div class="two">
+<div class="card">
+<h2>Stack or queue?</h2>
+<table class="cmp stack">
+<thead><tr><th></th><th>Stack</th><th>Queue</th></tr></thead>
+<tbody>
+<tr><td data-l="">Order</td><td data-l="Stack">LIFO: last in, first out</td><td data-l="Queue">FIFO: first in, first out</td></tr>
+<tr><td data-l="">Add</td><td data-l="Stack"><code>push(x)</code> onto the top</td><td data-l="Queue"><code>enqueue(x)</code> at the rear</td></tr>
+<tr><td data-l="">Remove</td><td data-l="Stack"><code>pop()</code> from the top</td><td data-l="Queue"><code>dequeue()</code> from the front</td></tr>
+<tr><td data-l="">Look</td><td data-l="Stack"><code>peek()</code></td><td data-l="Queue"><code>front()</code></td></tr>
+<tr><td data-l="">Check</td><td data-l="Stack"><code>isEmpty()</code></td><td data-l="Queue"><code>isEmpty()</code></td></tr>
+<tr><td data-l="">Pointers</td><td data-l="Stack">one: <code>top</code></td><td data-l="Queue">two: <code>front</code> and <code>rear</code></td></tr>
+<tr><td data-l="">Uses</td><td data-l="Stack">undo, browser back button, method calls and recursion, reversing</td><td data-l="Queue">printer jobs, keyboard buffer, CPU scheduling (round robin), packets</td></tr>
+<tr><td data-l="">Speed</td><td data-l="Stack">every operation is O(1)</td><td data-l="Queue">every operation is O(1) with a circular array</td></tr>
+</tbody>
+</table>
+</div>
+<div class="card">
+<h2>Performance and memory</h2>
+<p><b>Array version (static).</b> Fixed size, so it can be full: push on a full stack is <b>overflow</b>, pop on an empty stack is <b>underflow</b>. Unused slots still take memory.</p>
+<p><b>Linked list version (dynamic).</b> Grows and shrinks as needed, so it never overflows, but each node needs extra memory for its pointer.</p>
+<p><b>Why a circular queue?</b> In a plain array, dequeue would shift every item left, which is O(n). Moving <code>front</code> with <code>% MAX</code> instead keeps dequeue O(1) and reuses the space at the start.</p>
+<p><b>Popped values stay in memory.</b> <code>pop()</code> only moves <code>top</code>. The old value is overwritten later. The tracer shows these as "old".</p>
+<h2 style="margin-top:18px">Key words</h2>
+<div class="gloss">
+<span><b>stack</b> 스택</span><span><b>queue</b> 큐 (대기열)</span><span><b>LIFO</b> 후입선출</span><span><b>FIFO</b> 선입선출</span><span><b>push</b> 넣기</span><span><b>pop</b> 꺼내기</span><span><b>top</b> 맨 위</span><span><b>front</b> 맨 앞</span><span><b>rear</b> 맨 뒤</span><span><b>empty</b> 비어 있는</span><span><b>overflow</b> 넘침</span><span><b>underflow</b> 부족</span>
+</div>
+</div>
+</div>
+<div class="card" style="margin-top:20px">
+<h2>Exam practice</h2>
+<p class="hint">Try each one on paper first. Then check it in the tracer with the preset, or open the answer.</p>
+<details><summary>1. Sketch the stack after: push(1), push(2), push(9), peek(), pop(), push(8), push(10), pop(), push(6). [2] (specimen paper)</summary>
+<p>Bottom to top: <b>1, 2, 8, 6</b>, with <b>top = 6</b>. peek() returns 9 but does not change the stack. The two pops remove 9 and 10. Marks: correct items [1], top clearly shown [1].</p></details>
+<details><summary>2. Sketch the queue after: enqueue(7), enqueue(3), dequeue(), enqueue(9), enqueue(4), dequeue(), enqueue(1). [2]</summary>
+<p>Front to rear: <b>9, 4, 1</b>. The two dequeues remove 7 then 3. Marks: correct items in order [1], front clearly shown [1].</p></details>
+<details><summary>3. Using only push, pop, peek and isEmpty, describe how to print the first item that was pushed onto a stack. [3] (specimen paper)</summary>
+<pre>while not isEmpty()
+    x = pop()
+print x</pre>
+<p>The last value popped is the bottom item, the first one pushed. To keep the stack, push each popped value onto a second stack, then move them back. Marks: loop until empty [1], pop and save each value [1], print the last value saved [1].</p></details>
+<details><summary>4. A stack and a queue both receive 1, 2, 3 in that order. Which value comes out first from each? [2]</summary>
+<p>Stack: <b>3</b> (last in, first out). Queue: <b>1</b> (first in, first out).</p></details>
+<details><summary>5. Explain why a queue is a suitable structure for a printer that is shared by a class. [2]</summary>
+<p>Jobs must be printed in the order they were sent [1]; a queue is FIFO, so the first job enqueued is the first dequeued and printed [1].</p></details>
+<details><summary>6. The tracer's circular queue has MAX = 6, front = 4, rear = 5, size = 2. State the value of rear after one enqueue. [1]</summary>
+<p>rear = (5 + 1) % 6 = <b>0</b>. It wraps round to the start of the array.</p></details>
+</div>
+</section>
+<p class="hint" style="margin-top:22px">Keyboard: right arrow steps forward, left arrow steps back.</p>
+</div>
+
+<script>
+{
+const MAX=6;
+const $=(s,r=document)=>r.querySelector(s);
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clone=o=>JSON.parse(JSON.stringify(o));
+const CODE={stack:{
+ push:['public void push(int x) {','    if (top == MAX - 1) {','        System.out.println("Stack overflow");','        return;','    }','    top = top + 1;','    data[top] = x;','}'],
+ pop:['public int pop() {','    if (isEmpty()) {','        System.out.println("Stack underflow");','        return -1;','    }','    int x = data[top];','    top = top - 1;','    return x;','}'],
+ peek:['public int peek() {','    if (isEmpty()) {','        System.out.println("Stack is empty");','        return -1;','    }','    return data[top];','}'],
+ isEmpty:['public boolean isEmpty() {','    return top == -1;','}']},
+queue:{
+ enqueue:['public void enqueue(int x) {','    if (size == MAX) {','        System.out.println("Queue is full");','        return;','    }','    rear = (rear + 1) % MAX;','    data[rear] = x;','    size = size + 1;','}'],
+ dequeue:['public int dequeue() {','    if (isEmpty()) {','        System.out.println("Queue is empty");','        return -1;','    }','    int x = data[front];','    front = (front + 1) % MAX;','    size = size - 1;','    return x;','}'],
+ front:['public int front() {','    if (isEmpty()) {','        System.out.println("Queue is empty");','        return -1;','    }','    return data[front];','}'],
+ isEmpty:['public boolean isEmpty() {','    return size == 0;','}']}};
+const P=(op,arg)=>({op,arg});
+const FIELDS={stack:{cls:'Stack',f:[['MAX','private static final int MAX = 6;','constant'],['data','private int[] data = new int[MAX];','the items'],['top','private int top = -1;','top item']]},
+ queue:{cls:'Queue',f:[['MAX','private static final int MAX = 6;','constant'],['data','private int[] data = new int[MAX];','the items'],['front','private int front = 0;','front item'],['rear','private int rear = -1;','last item'],['size','private int size = 0;','item count']]}};
+const S={
+stack:{title:'Stack',rule:'<b>Last in, first out.</b> Items go on and come off at the <b>top</b> only. Here the stack is an array of size MAX = 6.',
+ ops:['push','pop','peek','isEmpty'],init:()=>({data:Array(MAX).fill(null),top:-1}),
+ live:s=>s.data.map((_,i)=>i<=s.top),
+ contents:s=>s.data.slice(0,s.top+1).map(v=>v===null?'?':v).join(', ')||'empty',
+ fields:s=>[['top',s.top],['MAX',MAX]],cols:['top'],colv:s=>[s.top],contLabel:'Stack (bottom → top)',
+ presets:{'Specimen paper sequence':[P('push',1),P('push',2),P('push',9),P('peek'),P('pop'),P('push',8),P('push',10),P('pop'),P('push',6)],
+  'Reverse 1, 2, 3':[P('push',1),P('push',2),P('push',3),P('pop'),P('pop'),P('pop')],
+  'Underflow error':[P('push',4),P('pop'),P('pop'),P('isEmpty')],
+  'Overflow error':[1,2,3,4,5,6,7].map(v=>P('push',v*10))},
+ predict:{push:x=>`Where will ${x} go, and what will top be afterwards?`,pop:()=>'What will pop() return, and what will top be afterwards?',peek:()=>'What will peek() return? Will the stack change?',isEmpty:()=>'Will isEmpty() return true or false?'},
+ gen(op,x,s){const F=[],add=(line,say,ex)=>F.push(Object.assign({line,say,s:clone(s)},ex||{}));
+  if(op==='push'){add(0,`push(${x}) is called, so x = ${x}.`,{v:{x}});const full=s.top===MAX-1;
+   add(1,`Is the stack full? top is ${s.top} and MAX - 1 is ${MAX-1}, so ${full?'yes, it is full.':'no.'}`,{v:{x}});
+   if(full){add(2,'It prints "Stack overflow". There is no space left.',{v:{x},out:'Stack overflow',err:1});add(3,'return ends the method. Nothing was added.',{v:{x}});return F}
+   s.top++;add(5,`top goes up by 1, so top = ${s.top}.`,{v:{x},chg:'top'});
+   s.data[s.top]=x;add(6,`${x} is stored in data[${s.top}]. It is now the top item.`,{v:{x},a:{i:s.top,t:'in'}});}
+  if(op==='pop'||op==='peek'){add(0,`${op}() is called.`);const e=s.top===-1;
+   add(1,`Is the stack empty? top is ${s.top}, so ${e?'yes.':'no.'}`);
+   if(e){const m=op==='pop'?'Stack underflow':'Stack is empty';add(2,`It prints "${m}". There is nothing to ${op==='pop'?'pop':'look at'}.`,{out:m,err:1});add(3,'It returns -1 to signal the error.',{ret:-1});return F}
+   if(op==='pop'){const x=s.data[s.top];add(5,`Read the top item: x = data[${s.top}] = ${x}.`,{v:{x},a:{i:s.top,t:'read'}});
+    s.top--;add(6,`top goes down by 1, so top = ${s.top}. The ${x} is still in memory, but it is no longer part of the stack.`,{v:{x},chg:'top',a:{i:s.top+1,t:'out'}});
+    add(7,`pop() returns ${x}.`,{v:{x},ret:x});}
+   else add(5,`peek() returns data[${s.top}] = ${s.data[s.top]}. The stack does not change.`,{ret:s.data[s.top],a:{i:s.top,t:'read'}});}
+  if(op==='isEmpty'){add(0,'isEmpty() is called.');const e=s.top===-1;add(1,`top is ${s.top}, so top == -1 is ${e}. It returns ${e}.`,{ret:e});}
+  return F}},
+queue:{title:'Queue',rule:'<b>First in, first out.</b> Items join at the <b>rear</b> and leave from the <b>front</b>. Here the queue is a circular array of size MAX = 6.',
+ ops:['enqueue','dequeue','front','isEmpty'],init:()=>({data:Array(MAX).fill(null),front:0,rear:-1,size:0}),
+ live:s=>{const l=Array(MAX).fill(false);for(let k=0;k<s.size;k++)l[(s.front+k)%MAX]=true;return l},
+ contents:s=>{const a=[];for(let k=0;k<s.size;k++)a.push(s.data[(s.front+k)%MAX]);return a.join(', ')||'empty'},
+ fields:s=>[['front',s.front],['rear',s.rear],['size',s.size],['MAX',MAX]],cols:['front','rear','size'],colv:s=>[s.front,s.rear,s.size],contLabel:'Queue (front → rear)',
+ presets:{'Mock paper Q2(b) sequence':[P('enqueue',7),P('enqueue',3),P('dequeue'),P('enqueue',9),P('enqueue',4),P('dequeue'),P('enqueue',1)],
+  'Wrap-around (circular array)':[10,20,30,40,50].map(v=>P('enqueue',v)).concat([P('dequeue'),P('dequeue'),P('enqueue',60),P('enqueue',70),P('enqueue',80)]),
+  'Empty queue error':[P('enqueue',5),P('dequeue'),P('dequeue'),P('isEmpty')],
+  'Queue full error':[1,2,3,4,5,6,7].map(v=>P('enqueue',v*10))},
+ predict:{enqueue:x=>`Which index will ${x} go into? What will rear be afterwards?`,dequeue:()=>'What will dequeue() return, and what will front be afterwards?',front:()=>'What will front() return? Will the queue change?',isEmpty:()=>'Will isEmpty() return true or false?'},
+ gen(op,x,s){const F=[],add=(line,say,ex)=>F.push(Object.assign({line,say,s:clone(s)},ex||{}));
+  if(op==='enqueue'){add(0,`enqueue(${x}) is called, so x = ${x}.`,{v:{x}});const full=s.size===MAX;
+   add(1,`Is the queue full? size is ${s.size} and MAX is ${MAX}, so ${full?'yes, it is full.':'no.'}`,{v:{x}});
+   if(full){add(2,'It prints "Queue is full". There is no space left.',{v:{x},out:'Queue is full',err:1});add(3,'return ends the method. Nothing was added.',{v:{x}});return F}
+   const o=s.rear;s.rear=(s.rear+1)%MAX;add(5,`rear = (${o} + 1) % ${MAX} = ${s.rear}.${o===MAX-1?' It wraps round to the start of the array.':''}`,{v:{x},chg:'rear'});
+   s.data[s.rear]=x;add(6,`${x} is stored in data[${s.rear}], at the rear.`,{v:{x},a:{i:s.rear,t:'in'}});
+   s.size++;add(7,`size goes up by 1, so size = ${s.size}.`,{v:{x},chg:'size'});}
+  if(op==='dequeue'||op==='front'){add(0,`${op}() is called.`);const e=s.size===0;
+   add(1,`Is the queue empty? size is ${s.size}, so ${e?'yes.':'no.'}`);
+   if(e){add(2,'It prints "Queue is empty". There is nothing at the front.',{out:'Queue is empty',err:1});add(3,'It returns -1 to signal the error.',{ret:-1});return F}
+   if(op==='dequeue'){const x=s.data[s.front],o=s.front;add(5,`Read the front item: x = data[${o}] = ${x}.`,{v:{x},a:{i:o,t:'read'}});
+    s.front=(s.front+1)%MAX;add(6,`front = (${o} + 1) % ${MAX} = ${s.front}.${o===MAX-1?' It wraps round to the start of the array.':''} The ${x} stays in memory but has left the queue.`,{v:{x},chg:'front',a:{i:o,t:'out'}});
+    s.size--;add(7,`size goes down by 1, so size = ${s.size}.`,{v:{x},chg:'size'});
+    add(8,`dequeue() returns ${x}.`,{v:{x},ret:x});}
+   else add(5,`front() returns data[${s.front}] = ${s.data[s.front]}. The queue does not change.`,{ret:s.data[s.front],a:{i:s.front,t:'read'}});}
+  if(op==='isEmpty'){add(0,'isEmpty() is called.');const e=s.size===0;add(1,`size is ${s.size}, so size == 0 is ${e}. It returns ${e}.`,{ret:e});}
+  return F}}};
+
+const label=o=>`${o.op}(${o.arg??''})`;
+const SPEED={Slow:1500,Normal:900,Fast:420};
+const panels={};
+
+function build(p){
+ const D=S[p.key];const s=D.init();const fr=[{opIdx:-1,line:null,say:'Ready. Press Step to run the first line, or Play to watch.',s:clone(s),rows:0,outs:0,end:true}];
+ const rows=[],outs=[];
+ p.program.forEach((o,i)=>{
+  if(p.predict)fr.push({opIdx:i,predict:true,line:null,say:'Predict first, then reveal.',s:clone(s),rows:rows.length,outs:outs.length});
+  const fs=D.gen(o.op,o.arg,s);let ret,out;
+  fs.forEach((f,j)=>{if(f.out){outs.push(f.out);out=f.out}if('ret' in f)ret=f.ret;const end=j===fs.length-1;
+   if(end){let res=[];if(out)res.push(`prints "${out}"`);if(ret!==undefined)res.push(`returns ${ret}`);
+    rows.push({op:label(o),res:res.join(', ')||'-',cols:D.colv(f.s),cont:D.contents(f.s)})}
+   fr.push(Object.assign({opIdx:i,rows:rows.length,outs:outs.length,lastRet:ret,end},f))})});
+ p.frames=fr;p.rows=rows;p.outs=outs;p.pos=Math.min(p.pos,fr.length-1);
+}
+
+function hlCode(line){const e=esc(line);return e.replace(/\b(public|private|static|final|class|new|void|int|boolean|if|return)\b/g,'<span class="k">$1</span>')}
+
+function mount(key){
+ const D=S[key],el=$(`#view-${key}`);
+ const p={key,el,program:clone(Object.values(D.presets)[0]),pos:0,predict:false,timer:null,stopAt:null};
+ const full='style="grid-column:1 / -1"';
+ el.innerHTML=`
+ ${key==='stack'?`<div class="card" ${full}><h2>Key stack operations</h2>
+  <div class="defs">
+   <div class="def"><code>push(x)</code><p>Adds item <b>x</b> to the <b>top</b> of the stack. <code>top</code> goes up by 1.</p><span>Changes the stack · returns nothing</span><span class="warn">Full stack → <b>stack overflow</b></span></div>
+   <div class="def"><code>pop()</code><p><b>Removes</b> the top item and <b>returns</b> it. <code>top</code> goes down by 1.</p><span>Changes the stack · returns the item</span><span class="warn">Empty stack → <b>stack underflow</b></span></div>
+   <div class="def"><code>peek()</code><p><b>Returns</b> the top item <b>without removing</b> it. Sometimes called <code>top()</code>.</p><span>Stack does not change · returns the item</span><span class="warn">Empty stack → error</span></div>
+   <div class="def"><code>isEmpty()</code><p>Checks whether the stack has no items. Here: <code>top == -1</code>.</p><span>Stack does not change · returns true or false</span></div>
+   <div class="def"><code>isFull()</code><p>Checks whether the array has no space left. Here: <code>top == MAX - 1</code>.</p><span>Stack does not change · returns true or false</span></div>
+  </div>
+  <p class="hint" style="margin-top:10px"><code>top</code> is the index of the top item. It starts at <code>-1</code>, which means the stack is empty. LIFO = last in, first out.</p></div>`:''}
+ <div class="deck" ${full}>
+ <div class="card bar">
+  <div class="barhead"><h2>Program</h2><div class="prog"></div></div>
+  <div class="ctrl">
+  <button data-a="back">Back</button><button data-a="step">Step</button><button data-a="op">Next operation</button><button data-a="play">Play</button><button data-a="restart">Restart</button>
+  <select data-a="speed" aria-label="Speed">${Object.keys(SPEED).map(k=>`<option${k==='Normal'?' selected':''}>${k}</option>`).join('')}</select>
+  <label><input type="checkbox" data-a="predict"> Predict first</label>
+  <span class="grow"></span><span class="progress"></span></div>
+ </div>
+ <details class="card edit"><summary>Change the program: load a sequence or add your own operations</summary>
+  <div class="ctrl" style="margin-top:12px">
+   <select data-a="preset" aria-label="Load a sequence">${Object.keys(D.presets).map(k=>`<option>${esc(k)}</option>`).join('')}</select>
+   <button data-a="load">Load</button><button data-a="clear">Clear</button></div>
+  <div class="ctrl" style="margin-top:8px"><label for="val-${key}">Value</label><input type="number" id="val-${key}" value="5" min="-99" max="999">
+   ${D.ops.map(o=>`<button data-add="${o}">${o}(${o===D.ops[0]?'value':''})</button>`).join('')}</div>
+  <p class="hint" style="margin-top:8px">Each operation you add goes on the end of the program and runs straight away.</p>
+ </details>
+ </div>
+ <div class="card"><h2>${D.title}</h2><p class="rule">${D.rule}</p>
+  <div class="vis">${key==='stack'
+   ?`<div class="tube"><div class="cells"></div><div class="ptr" aria-hidden="true"><span class="arrow">&larr;</span><b></b></div><div class="base">bottom of stack</div></div>`
+   :`<div class="q"><div class="qp f" aria-hidden="true"></div><div class="qcells cells"></div><div class="qp r" aria-hidden="true"></div></div>`}
+  </div>${key==='queue'?'<p class="wrapnote">After index [5] the next index is [0], because of <code>% MAX</code>.</p>':''}
+  <p class="logical">${D.contLabel}: <b class="cont"></b></p></div>
+ <div class="side">
+  <div class="card"><h3 class="sub">Class fields <span>(shared by every method, so they are not passed in; these are the starting values)</span></h3><pre class="code cls" aria-label="Class fields"></pre><h3 class="sub">Method running now <span>(current values)</span></h3><div class="fields"></div><pre class="code meth" aria-label="Java code"></pre></div>
+  <div class="card" aria-live="polite"><div class="predictbox"></div><p class="say"></p>
+   <div class="out"><span>Returned:</span><span><span class="retv">&nbsp;</span></span><span>Printed:</span><span class="console"></span></div></div>
+ </div>
+ <div class="card" ${full}><h2>Trace table</h2><div class="scroll"><table class="trace"><thead><tr><th>#</th><th>Operation</th><th>Result</th>${D.cols.map(c=>`<th>${c}</th>`).join('')}<th>${D.contLabel}</th></tr></thead><tbody></tbody></table></div></div>`;
+ p.q=s=>el.querySelector(s);
+ el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.a;
+  if(b.dataset.add){addOp(p,b.dataset.add);return}
+  if(a==='step')step(p);if(a==='back')back(p);if(a==='op')nextOp(p);if(a==='play')toggle(p);
+  if(a==='restart'){stop(p);p.pos=0;render(p,false)}
+  if(a==='load'){stop(p);p.program=clone(D.presets[p.q('[data-a=preset]').value]);p.pos=0;build(p);render(p,false)}
+  if(a==='clear'){stop(p);p.program=[];p.pos=0;build(p);render(p,false)}
+  if(a==='reveal')step(p)});
+ p.q('[data-a=predict]').addEventListener('change',e=>{stop(p);p.predict=e.target.checked;const cur=p.frames[p.pos].opIdx;build(p);
+  p.pos=Math.max(0,p.frames.findIndex(f=>f.opIdx===cur));render(p,false)});
+ panels[key]=p;build(p);
+ if(key==='stack'){let i=p.frames.findIndex(f=>f.opIdx===1&&f.end);p.pos=i<0?0:i}
+ render(p,false);
+}
+
+function render(p,anim){
+ const D=S[p.key],f=p.frames[p.pos],s=f.s,live=D.live(s),op=f.opIdx>=0?p.program[f.opIdx]:null;
+ p.el.classList.toggle('err',!!(anim&&f.err));
+ p.q('.cells').innerHTML=s.data.map((v,i)=>({v,i})).sort((a,b)=>p.key==='stack'?b.i-a.i:a.i-b.i).map(({v,i})=>{
+  const c=['cell',v===null?'nil':live[i]?'live':'ghost'];if(anim&&f.a&&f.a.i===i)c.push('a-'+f.a.t);
+  return `<div class="${c.join(' ')}"><span class="idx">[${i}]</span><span class="val">${v===null?'':esc(v)}</span></div>`}).join('');
+ if(p.key==='stack'){const ptr=p.q('.ptr');ptr.style.setProperty('--r',MAX-1-s.top);ptr.querySelector('b').textContent=s.top===-1?'top = -1 (empty)':`top = ${s.top}`}
+ else{const fp=p.q('.qp.f'),rp=p.q('.qp.r');fp.style.setProperty('--c',s.front);fp.innerHTML=`front = ${s.front}<br>&darr;`;
+  rp.style.setProperty('--c',Math.max(0,s.rear));rp.innerHTML=`&uarr;<br>rear = ${s.rear}`;rp.classList.toggle('dim',s.rear===-1)}
+ p.q('.cont').textContent=D.contents(s);
+ p.q('.fields').innerHTML=D.fields(s).map(([k,v])=>`<span class="${f.chg===k?'chg':''}">${k} = ${esc(v)}</span>`).join('')+(f.v?Object.entries(f.v).map(([k,v])=>`<span>${k} = ${esc(v)}</span>`).join(''):'');
+ {const F=FIELDS[p.key];
+  p.q('pre.cls').innerHTML=`<div>${hlCode('public class '+F.cls+' {')}</div>`+F.f.map(([k,l,c])=>{
+   return `<div>    ${hlCode(l)}<span class="cm"> // ${esc(c)}</span></div>`}).join('')+'<div>    ...</div><div>}</div>'}
+ p.q('pre.meth').innerHTML=op?CODE[p.key][op.op].map((l,i)=>`<div class="${i===f.line?'hl':''}">${hlCode(l)}</div>`).join(''):'<div>// Choose a sequence or add an operation above.</div>';
+ const say=p.q('.say');say.textContent=f.say;say.classList.toggle('err',!!f.err);
+ p.q('.predictbox').innerHTML=f.predict?`<div class="predict"><p>${esc(D.predict[op.op](op.arg))}</p><button data-a="reveal">Reveal</button></div>`:'';
+ const rv=p.q('.retv');const showRet=f.opIdx>=0&&f.lastRet!==undefined&&!f.predict;rv.textContent=showRet?String(f.lastRet):' ';
+ rv.classList.remove('pop');if(anim&&'ret' in f){void rv.offsetWidth;rv.classList.add('pop')}
+ p.q('.console').textContent=p.outs.slice(0,f.outs).slice(-3).join('  |  ');
+ p.q('.prog').innerHTML=p.program.length?p.program.map((o,i)=>{const done=i<f.opIdx||(i===f.opIdx&&f.end);const now=i===f.opIdx&&!f.end;
+  return `<span class="chip${done?' done':''}${now?' now':''}">${esc(label(o))}</span>`}).join(''):'<span class="empty">No operations yet.</span>';
+ {const pg=p.q('.prog'),c=pg.querySelector('.now')||[...pg.querySelectorAll('.done')].pop();if(c)pg.scrollLeft=Math.max(0,c.offsetLeft-pg.offsetLeft-pg.clientWidth/2+c.offsetWidth/2)}
+ p.q('tbody').innerHTML=p.rows.slice(0,f.rows).map((r,i)=>`<tr class="${i===f.rows-1&&f.end&&f.opIdx>=0?'new':''}"><td class="n">${i+1}</td><td class="mono">${esc(r.op)}</td><td>${esc(r.res)}</td>${r.cols.map(c=>`<td class="mono">${esc(c)}</td>`).join('')}<td class="mono">${esc(r.cont)}</td></tr>`).join('')||`<tr><td colspan="${4+S[p.key].cols.length}" class="hint">Rows appear here as each operation finishes.</td></tr>`;
+ p.q('.progress').textContent=`Step ${p.pos} of ${p.frames.length-1}`;
+ p.q('[data-a=back]').disabled=p.pos===0;const atEnd=p.pos>=p.frames.length-1;
+ ['step','op'].forEach(a=>p.q(`[data-a=${a}]`).disabled=atEnd);
+ p.q('[data-a=play]').textContent=p.timer?'Pause':'Play';p.q('[data-a=play]').disabled=atEnd&&!p.timer;
+}
+
+function step(p){if(p.pos<p.frames.length-1){p.pos++;render(p,true)}else stop(p)}
+function back(p){stop(p);if(p.pos>0){p.pos--;render(p,false)}}
+function nextOp(p){stop(p);const cur=p.frames[p.pos];let i=p.pos+1;
+ const target=cur.end?cur.opIdx+1:cur.opIdx;while(i<p.frames.length-1&&!(p.frames[i].opIdx===target&&p.frames[i].end))i++;p.pos=Math.min(i,p.frames.length-1);render(p,true)}
+function stop(p){if(p.timer){clearInterval(p.timer);p.timer=null;p.stopAt=null;render(p,false)}}
+function toggle(p){if(p.timer){stop(p);return}if(p.pos>=p.frames.length-1)return;
+ const sp=SPEED[p.q('[data-a=speed]').value];step(p);p.timer=setInterval(()=>{const f=p.frames[p.pos];
+  if(f.predict){stop(p);return}
+  if(p.pos>=p.frames.length-1||(p.stopAt!==null&&f.opIdx===p.stopAt&&f.end)){stop(p);return}step(p)},sp);render(p,false)}
+function addOp(p,op){stop(p);const D=S[p.key];const inp=p.q(`#val-${p.key}`);let v=parseInt(inp.value,10);
+ if(op===D.ops[0]){if(isNaN(v)){inp.focus();return}v=Math.max(-99,Math.min(999,v));inp.value=Math.floor(Math.random()*90)+10}
+ p.program.push(P(op,op===D.ops[0]?v:undefined));build(p);
+ const idx=p.program.length-1;p.pos=Math.max(0,p.frames.findIndex(f=>f.opIdx===idx)-1);p.stopAt=idx;toggle(p)}
+
+mount('stack');mount('queue');
+let active='stack';
+function show(t){active=['stack','queue','practice'].includes(t)?t:'stack';
+ document.querySelectorAll('[data-view]').forEach(v=>v.hidden=v.dataset.view!==active);
+ document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===active)));
+ Object.values(panels).forEach(stop)}
+document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b)return;show(b.dataset.tab);try{history.replaceState(null,'','#'+b.dataset.tab)}catch(_){location.hash=b.dataset.tab}});
+window.addEventListener('hashchange',()=>show(location.hash.slice(1)));
+show(location.hash.slice(1));
+document.addEventListener('keydown',e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;const p=panels[active];if(!p)return;
+ if(e.key==='ArrowRight'){e.preventDefault();stop(p);step(p)}if(e.key==='ArrowLeft'){e.preventDefault();back(p)}});
+}
+</script>
+</body>
+</html>
