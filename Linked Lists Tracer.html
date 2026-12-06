@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Linked Lists Tracer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Same bench as the Stacks and Queues Tracer: stone ground, white panels, brick accent for "now".
+   Picture: nodes as boxes, next/prev references as arrows, local variables as labels above nodes. */
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--ink:light-dark(#141414,#eeeae4);--panel:light-dark(#ffffff,#221f1c);--line:light-dark(#cfcac2,#3a3530);--soft:light-dark(#6b655d,#a69f95);--acc:light-dark(#c8371e,#ef6a4f);--accbg:light-dark(#fbe3dd,#3d211b);--read:light-dark(#fff1c2,#3b3218);--code:light-dark(#f6f4f0,#1b1917)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip;font-variant-ligatures:none}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-variant-ligatures:none}
+button,select,input{font:inherit;color:inherit}
+button{min-height:44px;padding:0 16px;border:1px solid var(--ink);background:var(--panel);border-radius:8px;cursor:pointer}
+button:hover{background:var(--accbg)}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default;background:var(--panel)}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(20px,3vw,40px) max(4vw,16px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+header h1{font-size:clamp(32px,4.4vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0 0 6px;text-wrap:balance}
+header p{margin:0;color:var(--soft);max-width:66ch}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0 4px}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.bench{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px;margin-top:16px;align-items:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+.card h2{font-size:18px;margin:0 0 10px;letter-spacing:-.01em}
+.rule{font-size:15px;color:var(--soft);margin:0 0 10px}.rule b{color:var(--ink)}
+.defs{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.def{border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:4px;background:var(--code)}
+.def>code{font-weight:600;font-size:16px;color:var(--acc)}
+.def p{margin:0;font-size:15px}
+.def span{font-size:13px;color:var(--soft)}
+.def .big{color:var(--ink);font-weight:600}
+.hint{font-size:14px;color:var(--soft);margin:0}
+/* sticky bar */
+.bar{position:sticky;top:0;z-index:5;grid-column:1 / -1;padding:12px 16px;box-shadow:0 6px 16px -10px rgba(0,0,0,.35)}
+.barhead{display:flex;gap:12px;align-items:center;margin-bottom:10px}
+.barhead h2{margin:0;flex:none}
+.prog{display:flex;flex-wrap:nowrap;gap:6px;overflow-x:auto;padding:2px}
+.chip{flex:none;font:14px "JetBrains Mono",monospace;border:1px solid var(--line);border-radius:999px;padding:4px 10px;background:var(--panel);white-space:nowrap}
+.chip.done{color:var(--soft)}.chip.done::before{content:"\2713  "}
+.chip.now{border:2px solid var(--acc);color:var(--acc);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.chip.start{border-style:dashed;color:var(--soft)}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ctrl .grow{flex:1}
+.ctrl label{display:flex;align-items:center;gap:8px;font-size:15px;min-height:44px}
+.ctrl input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
+.ctrl select,.ctrl input[type=number]{min-height:44px;border:1px solid var(--ink);border-radius:8px;background:var(--panel);padding:0 10px;font-size:16px}
+.ctrl input[type=number]{width:5.5em}
+.progress{font-size:14px;color:var(--soft);white-space:nowrap}
+details{border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:10px;background:var(--panel)}
+summary{cursor:pointer;font-weight:600;min-height:28px}
+.edit{grid-column:1 / -1;margin:0}
+/* picture */
+.vis{overflow-x:auto;padding:4px 0}
+.vis svg{display:block;width:100%;height:auto;margin:0 auto}
+svg text{font-family:"JetBrains Mono",ui-monospace,monospace}
+.nbox{fill:var(--panel);stroke:var(--ink);stroke-width:2}
+.ndiv{stroke:var(--ink);stroke-width:1.5}
+.nval{font-size:19px;font-weight:600;fill:var(--ink);text-anchor:middle;dominant-baseline:central}
+.nnull{font-size:11px;fill:var(--soft);text-anchor:middle;dominant-baseline:central}
+.flab{font-size:10px;fill:var(--soft);text-anchor:middle}
+.lbl{font-size:13px;font-weight:600;fill:var(--ink);text-anchor:middle}
+.lbl.head{fill:var(--acc)}
+.lbl.chg{text-decoration:underline}
+.lline{stroke:var(--soft);stroke-width:1.5}
+.arr{fill:none;stroke:var(--ink);stroke-width:2}
+.arr.prev{stroke-dasharray:6 4}
+.arr.chg{stroke:var(--acc);stroke-width:3.5}
+.dot{fill:var(--ink)}
+.gone{opacity:.4}
+.gone .nbox{stroke-dasharray:5 4}
+.gcap{font-size:11px;fill:var(--soft);text-anchor:middle}
+.empty{font-size:15px;fill:var(--soft)}
+.a-in{animation:fadeIn .6s ease-out}
+.a-read .nbox{animation:pulse .9s ease-out}
+@keyframes fadeIn{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:none}}
+@keyframes pulse{0%,60%{fill:var(--read);stroke:var(--acc);stroke-width:4}100%{}}
+.cur .nbox{stroke-width:3.5}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--soft);margin-top:6px}
+.legend span{display:flex;align-items:center;gap:6px}
+.logical{margin:10px 0 0;font-size:15px}.logical b{font-family:"JetBrains Mono",monospace}
+/* code side */
+.side{display:flex;flex-direction:column;gap:14px}
+h3.sub{font-size:15px;margin:0 0 8px}h3.sub span{font-weight:400;color:var(--soft);font-size:13px}
+.fields{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.fields span{font:14px "JetBrains Mono",monospace;border:1px solid var(--line);border-radius:6px;padding:3px 8px;white-space:nowrap}
+.fields span.chg{border-color:var(--acc);background:var(--accbg)}
+pre.code{margin:0;padding:10px 0;background:var(--code);border:1px solid var(--line);border-radius:10px;font-size:13px;line-height:1.65;overflow-x:auto}
+pre.code div{padding:0 12px;border-left:4px solid transparent;white-space:pre}
+pre.code div.hl{background:var(--accbg);border-left-color:var(--acc);font-weight:600}
+pre.code .k{color:var(--acc)}pre.code .cm{color:var(--soft);font-weight:400}
+pre.cls{margin-bottom:14px}
+.say{min-height:3.2em;margin:0;font-size:17px}
+.predict{border:2px dashed var(--acc);border-radius:10px;padding:12px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:10px}
+.predict p{margin:0;font-weight:600}
+.out{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;align-items:center;font-size:14px;margin-top:8px}
+.retv{font:600 20px "JetBrains Mono",monospace;min-width:3ch;display:inline-block;padding:2px 10px;border-radius:6px;background:var(--code);border:1px solid var(--line)}
+.retv.pop{animation:popv .6s ease-out}
+@keyframes popv{0%{transform:scale(.6);background:var(--acc);color:#fff}100%{transform:none}}
+.console{font:14px "JetBrains Mono",monospace;white-space:pre;min-height:1.5em;background:var(--code);border:1px solid var(--line);border-radius:6px;padding:2px 8px;overflow-x:auto}
+.scroll{overflow-x:auto}
+table.trace{border-collapse:collapse;width:100%;font-size:14px}
+table.trace th,table.trace td{border:1px solid var(--line);padding:6px 8px;text-align:left;white-space:nowrap}
+table.trace th{background:var(--code);font-weight:600}
+table.trace td.n{text-align:right;color:var(--soft)}
+table.trace tr.new td{background:var(--accbg)}
+table.trace td.mono{font-family:"JetBrains Mono",monospace}
+/* practice */
+#view-practice h2{font-size:24px;letter-spacing:-.01em;margin:0 0 10px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;margin-top:16px}
+table.cmp{border-collapse:collapse;width:100%;font-size:15px}
+table.cmp th,table.cmp td{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:top}
+details pre{background:var(--code);padding:10px;border-radius:8px;font-size:13.5px;overflow-x:auto}
+.gloss{display:flex;flex-wrap:wrap;gap:8px}
+.gloss span{border:1px solid var(--line);border-radius:8px;padding:4px 10px;background:var(--panel);font-size:15px}
+@media(max-width:900px){.bench,.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.bar .ctrl button{padding:0 11px}.bar h2{display:none}.bar{padding:10px}.ctrl .grow{display:none}.card{padding:14px}.vis svg{min-width:560px}table.cmp{font-size:13px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<h1>Linked lists, step by step</h1>
+<p>Watch each operation run one line of Java at a time. The nodes, the arrows (references) and the trace table update together. IB Computer Science B4.1.2 and B4.1.3 (HL).</p>
+<nav class="tabs" aria-label="Choose a linked list">
+<button id="tab-singly" aria-selected="true" data-tab="singly">Singly linked</button>
+<button id="tab-doubly" aria-selected="false" data-tab="doubly">Doubly linked</button>
+<button id="tab-circular" aria-selected="false" data-tab="circular">Circular</button>
+<button id="tab-practice" aria-selected="false" data-tab="practice">Compare and practise</button>
+</nav>
+</header>
+
+<section id="view-singly" class="bench" data-view="singly" aria-label="Singly linked list tracer"></section>
+<section id="view-doubly" class="bench" data-view="doubly" aria-label="Doubly linked list tracer" hidden></section>
+<section id="view-circular" class="bench" data-view="circular" aria-label="Circular linked list tracer" hidden></section>
+
+<section id="view-practice" data-view="practice" hidden>
+<div class="two">
+<div class="card">
+<h2>Which list, when?</h2>
+<div class="scroll"><table class="cmp">
+<thead><tr><th></th><th>Singly</th><th>Doubly</th><th>Circular</th><th>Array</th></tr></thead>
+<tbody>
+<tr><th>Each element stores</th><td>data, next</td><td>data, next, prev</td><td>data, next</td><td>just the data</td></tr>
+<tr><th>End of the list</th><td><code>next == null</code></td><td><code>next == null</code></td><td><code>next == head</code></td><td>index <code>length - 1</code></td></tr>
+<tr><th>Go backwards?</th><td>No</td><td>Yes, using prev</td><td>No (but can loop round)</td><td>Yes</td></tr>
+<tr><th>Get item i</th><td>O(n)</td><td>O(n)</td><td>O(n)</td><td>O(1)</td></tr>
+<tr><th>Insert at head</th><td>O(1)</td><td>O(1)</td><td>O(n) with only head*</td><td>O(n) (shift)</td></tr>
+<tr><th>Insert at tail (head only)</th><td>O(n)</td><td>O(n)</td><td>O(n)</td><td>O(1) if space</td></tr>
+<tr><th>Size</th><td>grows and shrinks</td><td>grows and shrinks</td><td>grows and shrinks</td><td>fixed</td></tr>
+<tr><th>Extra memory</th><td>1 reference per node</td><td>2 references per node</td><td>1 reference per node</td><td>none, but unused slots</td></tr>
+</tbody></table></div>
+<p class="hint" style="margin-top:8px">* Keeping a <code>tail</code> reference makes tail inserts O(1), and in a circular list <code>tail.next</code> is the head.</p>
+</div>
+<div class="card">
+<h2>Where they are used</h2>
+<p><b>Singly:</b> a stack or queue that grows as needed; undo history; adding items at the front quickly.</p>
+<p><b>Doubly:</b> browser back and forward; a music playlist with previous and next; text editors moving the cursor both ways.</p>
+<p><b>Circular:</b> round-robin CPU scheduling (each process gets a turn, then back to the first); players taking turns in a game; a looping playlist.</p>
+<h2 style="margin-top:16px">Common mistakes</h2>
+<p>1. Linking in the wrong order: set <code>newNode.next</code> <b>before</b> changing <code>current.next</code>, or the rest of the list is lost.<br>
+2. Forgetting the empty list (<code>head == null</code>) or the head itself.<br>
+3. Doubly: updating <code>next</code> but forgetting <code>prev</code>.<br>
+4. Circular: looping with <code>while (current != null)</code> never stops. Stop when you get back to <code>head</code>.</p>
+<h2 style="margin-top:16px">Key words</h2>
+<div class="gloss"><span><b>node</b> 노드</span><span><b>reference / pointer</b> 참조 / 포인터</span><span><b>head</b> 헤드 (첫 노드)</span><span><b>null</b> 널 (없음)</span><span><b>traverse</b> 순회하다</span><span><b>insert</b> 삽입</span><span><b>delete</b> 삭제</span><span><b>singly linked list</b> 단일 연결 리스트</span><span><b>doubly linked list</b> 이중 연결 리스트</span><span><b>circular linked list</b> 원형 연결 리스트</span><span><b>garbage collection</b> 가비지 컬렉션</span></div>
+</div>
+</div>
+<div class="card" style="margin-top:20px">
+<h2>Exam-style questions</h2>
+<p class="hint">Try each one on paper first, then check it in the tracer or open the answer.</p>
+<details><summary>1. A game stores each player's name and score in a singly linked list (Node has name, score, next). Construct findPlayer(String name), which prints the player's score, or a message if not found. [5] (specimen paper)</summary>
+<pre>public void findPlayer(String name) {
+    Node current = head;
+    while (current != null) {
+        if (current.name.equals(name)) {
+            System.out.println(current.score);
+            return;
+        }
+        current = current.next;
+    }
+    System.out.println(name + " not found");
+}</pre><p>Marks for: starting at head; loop until null; comparing with <code>.equals</code>; printing the score; moving to <code>next</code>; the not-found message after the loop.</p></details>
+<details><summary>2. Without writing code, describe the steps to insert a new node so the list stays in descending order of score. Assume the list is not empty. [5] (specimen paper)</summary>
+<p>If the new score is greater than the head's score, set new.next to head and make head the new node. Otherwise set current to head. While current.next is not null and current.next's score is greater than the new score, move current to current.next. Set new.next to current.next, then set current.next to the new node. (Order matters: link the new node to the rest of the list first.) Try "Insert in order" on the Singly tab, which uses ascending order.</p></details>
+<details><summary>3. Construct a method countNodes() that returns how many nodes a singly linked list contains. [3]</summary>
+<pre>public int countNodes() {
+    int count = 0;
+    Node current = head;
+    while (current != null) {
+        count++;
+        current = current.next;
+    }
+    return count;
+}</pre></details>
+<details><summary>4. In a doubly linked list, node B is between A and C. State the two references that must change to delete B. [2]</summary>
+<p><code>A.next</code> becomes C, and <code>C.prev</code> becomes A. In code: <code>current.prev.next = current.next;</code> and <code>current.next.prev = current.prev;</code></p></details>
+<details><summary>5. Explain why printing a circular linked list with while (current != null) would fail, and how to fix it. [3]</summary>
+<p>No node's next is null, because the last node points back to the head, so the condition is always true and the loop never ends (infinite loop). Stop when current gets back to head instead: use a do-while loop with <code>while (current != head)</code>, so the head is still printed once at the start.</p></details>
+<details><summary>6. Evaluate the use of a linked list rather than an array to store a playlist where songs are often added and removed. [4]</summary>
+<p>For: the list grows and shrinks as needed with no fixed size; inserting or deleting only changes references, with no shifting of elements. Against: each node uses extra memory for the reference(s); there is no direct access to song i, so finding a position is O(n) compared with O(1) for an array. Conclusion: good when changes are frequent and access is mostly in order (next/previous song), especially as a doubly or circular list.</p></details>
+</div>
+<p class="hint" style="margin-top:22px">Keyboard: right arrow steps forward, left arrow steps back.</p>
+</section>
+</div>
+
+<script>
+{
+const $=(s,r=document)=>r.querySelector(s);
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clone=o=>JSON.parse(JSON.stringify(o));
+const L=s=>s.split('\n');
+
+/* ---------- Java code for every operation ---------- */
+const CODE={singly:{
+insertAtHead:L(`public void insertAtHead(int x) {
+    Node newNode = new Node(x);
+    newNode.next = head;
+    head = newNode;
+}`),
+insertAtTail:L(`public void insertAtTail(int x) {
+    Node newNode = new Node(x);
+    if (head == null) {
+        head = newNode;
+        return;
+    }
+    Node current = head;
+    while (current.next != null) {
+        current = current.next;
+    }
+    current.next = newNode;
+}`),
+insertInOrder:L(`public void insertInOrder(int x) {
+    Node newNode = new Node(x);
+    if (head == null || x < head.data) {
+        newNode.next = head;
+        head = newNode;
+        return;
+    }
+    Node current = head;
+    while (current.next != null && current.next.data < x) {
+        current = current.next;
+    }
+    newNode.next = current.next;
+    current.next = newNode;
+}`),
+delete:L(`public boolean delete(int x) {
+    if (head == null) return false;
+    if (head.data == x) {
+        head = head.next;
+        return true;
+    }
+    Node current = head;
+    while (current.next != null && current.next.data != x) {
+        current = current.next;
+    }
+    if (current.next == null) return false;
+    current.next = current.next.next;
+    return true;
+}`),
+search:L(`public boolean search(int x) {
+    Node current = head;
+    while (current != null) {
+        if (current.data == x) {
+            return true;
+        }
+        current = current.next;
+    }
+    return false;
+}`),
+printList:L(`public void printList() {
+    Node current = head;
+    while (current != null) {
+        System.out.print(current.data + " ");
+        current = current.next;
+    }
+    System.out.println();
+}`)},
+doubly:{
+insertAtHead:L(`public void insertAtHead(int x) {
+    Node newNode = new Node(x);
+    newNode.next = head;
+    if (head != null) {
+        head.prev = newNode;
+    }
+    head = newNode;
+}`),
+insertAtTail:L(`public void insertAtTail(int x) {
+    Node newNode = new Node(x);
+    if (head == null) {
+        head = newNode;
+        return;
+    }
+    Node current = head;
+    while (current.next != null) {
+        current = current.next;
+    }
+    current.next = newNode;
+    newNode.prev = current;
+}`),
+delete:L(`public boolean delete(int x) {
+    Node current = head;
+    while (current != null && current.data != x) {
+        current = current.next;
+    }
+    if (current == null) return false;
+    if (current.prev != null) {
+        current.prev.next = current.next;
+    } else {
+        head = current.next;
+    }
+    if (current.next != null) {
+        current.next.prev = current.prev;
+    }
+    return true;
+}`),
+printList:null,
+printReverse:L(`public void printReverse() {
+    if (head == null) return;
+    Node current = head;
+    while (current.next != null) {
+        current = current.next;
+    }
+    while (current != null) {
+        System.out.print(current.data + " ");
+        current = current.prev;
+    }
+    System.out.println();
+}`)},
+circular:{
+insertAtTail:L(`public void insertAtTail(int x) {
+    Node newNode = new Node(x);
+    if (head == null) {
+        head = newNode;
+        newNode.next = head;
+        return;
+    }
+    Node current = head;
+    while (current.next != head) {
+        current = current.next;
+    }
+    current.next = newNode;
+    newNode.next = head;
+}`),
+insertAtHead:L(`public void insertAtHead(int x) {
+    Node newNode = new Node(x);
+    if (head == null) {
+        head = newNode;
+        newNode.next = head;
+        return;
+    }
+    Node current = head;
+    while (current.next != head) {
+        current = current.next;
+    }
+    newNode.next = head;
+    current.next = newNode;
+    head = newNode;
+}`),
+delete:L(`public boolean delete(int x) {
+    if (head == null) return false;
+    Node previous = head;
+    while (previous.next != head) {
+        previous = previous.next;
+    }
+    Node current = head;
+    do {
+        if (current.data == x) {
+            if (current.next == current) {
+                head = null;
+            } else {
+                previous.next = current.next;
+                if (current == head) head = current.next;
+            }
+            return true;
+        }
+        previous = current;
+        current = current.next;
+    } while (current != head);
+    return false;
+}`),
+printList:L(`public void printList() {
+    if (head == null) return;
+    Node current = head;
+    do {
+        System.out.print(current.data + " ");
+        current = current.next;
+    } while (current != head);
+    System.out.println();
+}`)}};
+CODE.doubly.printList=CODE.singly.printList;
+
+const FIELDS={
+singly:[['class Node {',''],['    int data;',''],['    Node next;','next node, or null'],['    Node(int d) { data = d; }',''],['}',''],['public class LinkedList {',''],['    private Node head = null;','first node, null = empty'],['    ...',''],['}','']],
+doubly:[['class Node {',''],['    int data;',''],['    Node next;','node after, or null'],['    Node prev;','node before, or null'],['    Node(int d) { data = d; }',''],['}',''],['public class DoublyLinkedList {',''],['    private Node head = null;','first node'],['    ...',''],['}','']],
+circular:[['class Node {',''],['    int data;',''],['    Node next;','never null in the list'],['    Node(int d) { data = d; }',''],['}',''],['public class CircularLinkedList {',''],['    private Node head = null;','first node'],['    ...',''],['}','']]};
+
+/* ---------- tab content ---------- */
+const DEF={
+singly:{title:'Singly linked list',rule:'Each <b>node</b> stores its <b>data</b> and a reference called <b>next</b> to the node after it. The last node\'s next is <b>null</b>. The list is reached through <b>head</b>.',
+ defs:[['insertAtHead(x)','Makes a new node and puts it <b>first</b>. Only two references change.','O(1)'],
+  ['insertAtTail(x)','Walks to the last node (where next is null) and links the new node after it.','O(n) with only head'],
+  ['insertInOrder(x)','Walks until the next node is bigger, then links the new node in between, keeping the list sorted.','O(n)'],
+  ['delete(x)','Finds the node <b>before</b> x and makes it skip over x: <code>current.next = current.next.next</code>.','O(n)'],
+  ['search(x)','Visits each node from head until it finds x (true) or reaches null (false). A linear search.','O(n)'],
+  ['printList()','<b>Traverses</b> the list: start at head, follow next until null.','O(n)']],
+ note:'<code>head</code> is not a node. It is a reference to the first node, and it is <code>null</code> when the list is empty. There is no index: to reach a node you must follow the arrows from head.'},
+doubly:{title:'Doubly linked list',rule:'Each node stores <b>data</b>, <b>next</b> (the node after) and <b>prev</b> (the node before), so you can move both ways. The first node\'s prev and the last node\'s next are <b>null</b>.',
+ defs:[['insertAtHead(x)','New node goes first. Set <code>newNode.next</code>, and the old head\'s <code>prev</code> must point back to it.','O(1)'],
+  ['insertAtTail(x)','Walk to the last node, then link both ways: <code>current.next</code> and <code>newNode.prev</code>.','O(n) with only head'],
+  ['delete(x)','Find the node, then fix <b>two</b> links: the node before skips forward, the node after skips back.','O(n) to find, O(1) to unlink'],
+  ['printList()','Traverse forwards from head using next.','O(n)'],
+  ['printReverse()','Go to the last node, then traverse <b>backwards</b> using prev. A singly list cannot do this.','O(n)']],
+ note:'Every change has to keep both directions correct. Solid arrows are <code>next</code>; dashed arrows are <code>prev</code>.'},
+circular:{title:'Circular linked list',rule:'Like a singly linked list, but the last node\'s next points <b>back to head</b> instead of null. There is no end, so loops stop when they get <b>back to head</b>.',
+ defs:[['insertAtTail(x)','Walk until <code>current.next == head</code> (the last node), link the new node after it, and point it back to head.','O(n) with only head'],
+  ['insertAtHead(x)','Same as tail, but then move head to the new node. The last node must point to the new head.','O(n) with only head'],
+  ['delete(x)','Keep a <code>previous</code> reference. Make previous skip over x. If x was the head, move head on; if it was the only node, head becomes null.','O(n)'],
+  ['printList()','Uses a <b>do-while</b> loop so the head prints once, then stops when current is back at head.','O(n)']],
+ note:'A one-node circular list points to itself. With a <code>tail</code> reference instead of head, both inserts become O(1), because <code>tail.next</code> is the head.'}};
+
+const OPS={singly:['insertAtHead','insertAtTail','insertInOrder','delete','search','printList'],doubly:['insertAtHead','insertAtTail','delete','printList','printReverse'],circular:['insertAtTail','insertAtHead','delete','printList']};
+const NOARG=['printList','printReverse'];
+const PRESETS={
+singly:{'Insert at head and tail':{start:[],ops:[['insertAtHead',5],['insertAtHead',2],['insertAtTail',9],['printList']]},
+ 'Insert in order (exam favourite)':{start:[3,8,12],ops:[['insertInOrder',10],['insertInOrder',1],['insertInOrder',15],['printList']]},
+ 'Delete: middle, head, missing':{start:[4,7,9,12],ops:[['delete',9],['delete',4],['delete',20],['printList']]},
+ 'Search (specimen Q6(a) style)':{start:[12,30,45],ops:[['search',45],['search',7]]}},
+doubly:{'Insert at head and tail':{start:[],ops:[['insertAtHead',5],['insertAtTail',9],['insertAtHead',2],['printList'],['printReverse']]},
+ 'Delete: middle, head, tail':{start:[3,6,8,11],ops:[['delete',6],['delete',3],['delete',11],['printList']]},
+ 'Forwards and backwards':{start:[1,4,7,9],ops:[['printList'],['printReverse']]}},
+circular:{'Build a circular list':{start:[],ops:[['insertAtTail',4],['insertAtTail',8],['insertAtTail',15],['printList']]},
+ 'Insert at head':{start:[5,10,20],ops:[['insertAtHead',1],['printList']]},
+ 'Delete: middle, head, only node':{start:[6,9,13],ops:[['delete',9],['delete',6],['delete',13],['printList']]}}};
+const PREDICT={insertAtHead:x=>`Which references will change when ${x} is inserted at the head?`,insertAtTail:x=>`How many times will current move before ${x} is linked on?`,insertInOrder:x=>`Which node will ${x} be linked after?`,
+ delete:x=>`Is ${x} in the list? If so, which reference(s) will change to remove it?`,search:x=>`Will search(${x}) return true or false? How many nodes will it visit?`,printList:()=>'What will be printed?',printReverse:()=>'What will be printed?'};
+
+/* ---------- operations as step-by-step frames ---------- */
+const G={singly:{},doubly:{},circular:{}};
+function walkTo(c,line,stopIf,stopSay,goSay,moveLine){ // generic "while (...) current = current.next"
+ const {s,add,N,nm}=c;
+ while(!stopIf()){add(line,goSay());const n=N(s.vars.current).next;s.vars.current=n;add(moveLine,`current moves on to ${nm(n)}.`,{a:{id:n,t:'read'}})}
+ add(line,stopSay())}
+
+G.singly.insertAtHead=c=>{const{x,s,add,nm,mk,N}=c;
+ add(0,`insertAtHead(${x}) is called.`);const id=mk(x,-1);add(1,`A new node holding ${x} is created. Its next is null for now.`,{a:{id,t:'in'}});
+ N(id).next=s.head;add(2,`newNode.next = head, so the new node points to ${nm(s.head)}.`,{chg:id+'.next'});
+ s.head=id;add(3,`head = newNode. The new node is now first. Only two references changed, so this is O(1).`,{chg:'head'})};
+G.singly.insertAtTail=c=>{const{x,s,add,nm,mk,N}=c;
+ add(0,`insertAtTail(${x}) is called.`);const id=mk(x,99);add(1,`A new node holding ${x} is created. Its next is null, which is right for a last node.`,{a:{id,t:'in'}});
+ if(!s.head){add(2,'Is the list empty? head is null, so yes.');s.head=id;add(3,'head = newNode. The new node is the only node.',{chg:'head'});add(4,'return ends the method.');return}
+ add(2,`Is the list empty? head is ${nm(s.head)}, so no.`);s.vars.current=s.head;add(6,`current starts at the head: ${nm(s.head)}.`,{a:{id:s.head,t:'read'}});
+ walkTo(c,7,()=>!N(s.vars.current).next,()=>'current.next is null, so current is the last node. The loop stops.',()=>`current.next is ${nm(N(s.vars.current).next)}, not null, so keep going.`,8);
+ N(s.vars.current).next=id;add(10,`current.next = newNode. ${x} is linked on at the end.`,{chg:s.vars.current+'.next'})};
+G.singly.insertInOrder=c=>{const{x,s,add,nm,mk,N}=c;
+ add(0,`insertInOrder(${x}) is called.`);const id=mk(x,99);add(1,`A new node holding ${x} is created.`,{a:{id,t:'in'}});
+ const first=!s.head||x<N(s.head).v;
+ add(2,!s.head?'head is null: the list is empty, so the new node goes first.':`Is ${x} < head.data (${N(s.head).v})? ${first?'Yes, so it goes before the head.':'No.'}`);
+ if(first){N(id).next=s.head;add(3,`newNode.next = head, so it points to ${nm(s.head)}.`,{chg:id+'.next'});s.head=id;add(4,'head = newNode. It is now first.',{chg:'head'});add(5,'return ends the method.');return}
+ s.vars.current=s.head;add(7,`current starts at the head: ${nm(s.head)}.`,{a:{id:s.head,t:'read'}});
+ const nx=()=>N(s.vars.current).next;
+ walkTo(c,8,()=>!nx()||N(nx()).v>=x,()=>!nx()?'current.next is null: we reached the end. Stop.':`current.next.data is ${N(nx()).v}, which is not less than ${x}. Stop: ${x} goes after ${nm(s.vars.current)}.`,()=>`current.next.data is ${N(nx()).v}, which is less than ${x}, so keep going.`,9);
+ N(id).next=nx();add(11,`newNode.next = current.next, so the new node points to ${nm(nx())}. Do this first, or the rest of the list would be lost.`,{chg:id+'.next'});
+ N(s.vars.current).next=id;add(12,`current.next = newNode. ${x} is now linked in, and the list is still in order.`,{chg:s.vars.current+'.next'})};
+G.singly.delete=c=>{const{x,s,add,nm,N}=c;
+ add(0,`delete(${x}) is called.`);
+ if(!s.head){add(1,'head is null: the list is empty, so return false.',{ret:false});return}
+ add(1,'head is not null, so the list is not empty.');
+ if(N(s.head).v===x){add(2,`head.data is ${x}, so the head is the node to delete.`,{a:{id:s.head,t:'read'}});s.head=N(s.head).next;add(3,`head = head.next. The list now starts at ${nm(s.head)}. The old head is unreachable, so Java's garbage collector removes it.`,{chg:'head'});add(4,'Return true.',{ret:true});return}
+ add(2,`head.data is ${N(s.head).v}, not ${x}.`);s.vars.current=s.head;add(6,`current starts at the head: ${nm(s.head)}. We look one node ahead, at current.next.`,{a:{id:s.head,t:'read'}});
+ const nx=()=>N(s.vars.current).next;
+ walkTo(c,7,()=>!nx()||N(nx()).v===x,()=>!nx()?'current.next is null: we reached the end.':`current.next.data is ${x}. Found it: the node after current is the one to delete.`,()=>`current.next.data is ${N(nx()).v}, not ${x}, so keep going.`,8);
+ if(!nx()){add(10,`${x} is not in the list. Return false.`,{ret:false});return}
+ add(10,'current.next is not null, so carry on.');const t=nx();N(s.vars.current).next=N(t).next;
+ add(11,`current.next = current.next.next. ${nm(s.vars.current)} now skips over ${nm(t)} and points to ${nm(N(s.vars.current).next)}. Node ${x} is unreachable.`,{chg:s.vars.current+'.next'});
+ add(12,'Return true.',{ret:true})};
+G.singly.search=c=>{const{x,s,add,nm,N}=c;
+ add(0,`search(${x}) is called.`);s.vars.current=s.head;add(1,`current starts at the head: ${nm(s.head)}.`,s.head?{a:{id:s.head,t:'read'}}:{});
+ while(s.vars.current){const cu=s.vars.current;add(2,`current is ${nm(cu)}, not null, so the loop runs.`);
+  if(N(cu).v===x){add(3,`current.data is ${x}. Found it!`,{a:{id:cu,t:'read'}});add(4,'Return true.',{ret:true});return}
+  add(3,`current.data is ${N(cu).v}, not ${x}.`);const n=N(cu).next;s.vars.current=n;add(6,`current moves on to ${nm(n)}.`,n?{a:{id:n,t:'read'}}:{})}
+ add(2,'current is null: we reached the end without finding it.');add(8,'Return false.',{ret:false})};
+G.singly.printList=G.doubly.printList=c=>{const{s,add,nm,N}=c;
+ add(0,'printList() is called.');s.vars.current=s.head;add(1,`current starts at the head: ${nm(s.head)}.`,s.head?{a:{id:s.head,t:'read'}}:{});
+ while(s.vars.current){const cu=s.vars.current;add(2,`current is ${nm(cu)}, not null, so the loop runs.`);s.o+=N(cu).v+' ';add(3,`Print ${N(cu).v}.`,{a:{id:cu,t:'read'}});
+  const n=N(cu).next;s.vars.current=n;add(4,`current = current.next, so current moves to ${nm(n)}.`,n?{a:{id:n,t:'read'}}:{})}
+ add(2,'current is null: we have gone past the last node. The loop stops.');s.o+='\n';add(6,'Move to a new line. Each node was visited once, so this is O(n).')};
+
+G.doubly.insertAtHead=c=>{const{x,s,add,nm,mk,N}=c;
+ add(0,`insertAtHead(${x}) is called.`);const id=mk(x,-1);add(1,`A new node holding ${x} is created. Its next and prev are null.`,{a:{id,t:'in'}});
+ N(id).next=s.head;add(2,`newNode.next = head, so the new node points forward to ${nm(s.head)}.`,{chg:id+'.next'});
+ if(s.head){add(3,'head is not null, so the old first node needs a link back.');N(s.head).prev=id;add(4,`head.prev = newNode, so ${nm(s.head)} points back to the new node.`,{chg:s.head+'.prev'})}
+ else add(3,'head is null, so there is no old first node to link back.');
+ s.head=id;add(6,'head = newNode. The new node is now first.',{chg:'head'})};
+G.doubly.insertAtTail=c=>{const{x,s,add,nm,mk,N}=c;
+ add(0,`insertAtTail(${x}) is called.`);const id=mk(x,99);add(1,`A new node holding ${x} is created.`,{a:{id,t:'in'}});
+ if(!s.head){add(2,'head is null, so the list is empty.');s.head=id;add(3,'head = newNode. It is the only node.',{chg:'head'});add(4,'return ends the method.');return}
+ add(2,`head is ${nm(s.head)}, so the list is not empty.`);s.vars.current=s.head;add(6,`current starts at the head: ${nm(s.head)}.`,{a:{id:s.head,t:'read'}});
+ walkTo(c,7,()=>!N(s.vars.current).next,()=>'current.next is null, so current is the last node.',()=>`current.next is ${nm(N(s.vars.current).next)}, not null, so keep going.`,8);
+ const cu=s.vars.current;N(cu).next=id;add(10,`current.next = newNode: ${nm(cu)} points forward to ${x}.`,{chg:cu+'.next'});
+ N(id).prev=cu;add(11,`newNode.prev = current: ${x} points back to ${nm(cu)}. Both directions are now linked.`,{chg:id+'.prev'})};
+G.doubly.delete=c=>{const{x,s,add,nm,N}=c;
+ add(0,`delete(${x}) is called.`);s.vars.current=s.head;add(1,`current starts at the head: ${nm(s.head)}.`,s.head?{a:{id:s.head,t:'read'}}:{});
+ walkTo(c,2,()=>!s.vars.current||N(s.vars.current).v===x,()=>!s.vars.current?'current is null: we reached the end.':`current.data is ${x}. Found the node to delete.`,()=>`current.data is ${N(s.vars.current).v}, not ${x}, so keep going.`,3);
+ if(!s.vars.current){add(5,`${x} is not in the list. Return false.`,{ret:false});return}
+ add(5,'current is not null, so carry on.');const cu=s.vars.current,pr=N(cu).prev,nx=N(cu).next;
+ if(pr){add(6,`current.prev is ${nm(pr)}, so there is a node before it.`);N(pr).next=nx;add(7,`current.prev.next = current.next: ${nm(pr)} now points forward to ${nm(nx)}, skipping ${x}.`,{chg:pr+'.next'})}
+ else{add(6,'current.prev is null, so current is the head.');s.head=nx;add(9,`head = current.next, so the list now starts at ${nm(nx)}.`,{chg:'head'})}
+ if(nx){add(11,`current.next is ${nm(nx)}, so there is a node after it.`);N(nx).prev=pr;add(12,`current.next.prev = current.prev: ${nm(nx)} now points back to ${nm(pr)}.`,{chg:nx+'.prev'})}
+ else add(11,'current.next is null, so current was the last node. No prev link to fix.');
+ add(14,`Return true. Once the method ends, nothing refers to node ${x}, so the garbage collector removes it.`,{ret:true})};
+G.doubly.printReverse=c=>{const{s,add,nm,N}=c;
+ add(0,'printReverse() is called.');
+ if(!s.head){add(1,'head is null, so there is nothing to print.');return}
+ add(1,'head is not null.');s.vars.current=s.head;add(2,`current starts at the head: ${nm(s.head)}.`,{a:{id:s.head,t:'read'}});
+ walkTo(c,3,()=>!N(s.vars.current).next,()=>'current.next is null: current is the last node. Now go backwards.',()=>`current.next is ${nm(N(s.vars.current).next)}, so keep going forwards.`,4);
+ while(s.vars.current){const cu=s.vars.current;add(6,`current is ${nm(cu)}, not null.`);s.o+=N(cu).v+' ';add(7,`Print ${N(cu).v}.`,{a:{id:cu,t:'read'}});
+  const p=N(cu).prev;s.vars.current=p;add(8,`current = current.prev, so current moves back to ${nm(p)}.`,p?{a:{id:p,t:'read'}}:{})}
+ add(6,'current is null: we have gone past the first node.');s.o+='\n';add(10,'Move to a new line.')};
+
+G.circular.insertAtTail=c=>{const{x,s,add,nm,mk,N}=c;
+ add(0,`insertAtTail(${x}) is called.`);const id=mk(x,99);add(1,`A new node holding ${x} is created.`,{a:{id,t:'in'}});
+ if(!s.head){add(2,'head is null, so the list is empty.');s.head=id;add(3,'head = newNode.',{chg:'head'});N(id).next=id;add(4,'newNode.next = head: the only node points to itself. That is a circle of one.',{chg:id+'.next'});add(5,'return ends the method.');return}
+ add(2,`head is ${nm(s.head)}, so the list is not empty.`);s.vars.current=s.head;add(7,`current starts at the head: ${nm(s.head)}.`,{a:{id:s.head,t:'read'}});
+ walkTo(c,8,()=>N(s.vars.current).next===s.head,()=>'current.next is head, so current is the last node.',()=>`current.next is ${nm(N(s.vars.current).next)}, not head, so keep going.`,9);
+ const cu=s.vars.current;N(cu).next=id;add(11,`current.next = newNode: ${nm(cu)} now points to ${x}.`,{chg:cu+'.next'});
+ N(id).next=s.head;add(12,`newNode.next = head: ${x} points back to ${nm(s.head)}, closing the circle.`,{chg:id+'.next'})};
+G.circular.insertAtHead=c=>{const{x,s,add,nm,mk,N}=c;
+ add(0,`insertAtHead(${x}) is called.`);const id=mk(x,-1);add(1,`A new node holding ${x} is created.`,{a:{id,t:'in'}});
+ if(!s.head){add(2,'head is null, so the list is empty.');s.head=id;add(3,'head = newNode.',{chg:'head'});N(id).next=id;add(4,'newNode.next = head: the only node points to itself.',{chg:id+'.next'});add(5,'return ends the method.');return}
+ add(2,`head is ${nm(s.head)}, so the list is not empty.`);s.vars.current=s.head;add(7,`current starts at the head. We need the last node, because it must point to the new head.`,{a:{id:s.head,t:'read'}});
+ walkTo(c,8,()=>N(s.vars.current).next===s.head,()=>'current.next is head, so current is the last node.',()=>`current.next is ${nm(N(s.vars.current).next)}, not head, so keep going.`,9);
+ N(id).next=s.head;add(11,`newNode.next = head: ${x} points to ${nm(s.head)}.`,{chg:id+'.next'});
+ const cu=s.vars.current;N(cu).next=id;add(12,`current.next = newNode: the last node now points to ${x}, so ${x} is in the circle.`,{chg:cu+'.next'});
+ s.head=id;add(13,`head = newNode. The circle is the same; it just starts at ${x} now.`,{chg:'head'})};
+G.circular.delete=c=>{const{x,s,add,nm,N}=c;
+ add(0,`delete(${x}) is called.`);
+ if(!s.head){add(1,'head is null: the list is empty. Return false.',{ret:false});return}
+ add(1,'head is not null.');s.vars.previous=s.head;add(2,'previous starts at the head. First we move it to the last node, which is the node before head.');
+ while(N(s.vars.previous).next!==s.head){add(3,`previous.next is ${nm(N(s.vars.previous).next)}, not head, so keep going.`);s.vars.previous=N(s.vars.previous).next;add(4,`previous moves on to ${nm(s.vars.previous)}.`)}
+ add(3,'previous.next is head, so previous is the last node.');s.vars.current=s.head;add(6,'current starts at the head, one step ahead of previous.',{a:{id:s.head,t:'read'}});
+ while(true){const cu=s.vars.current;add(7,'do: run the loop body at least once.');
+  if(N(cu).v===x){add(8,`current.data is ${x}. Found it.`,{a:{id:cu,t:'read'}});
+   if(N(cu).next===cu){add(9,'current.next is current: it is the only node.');s.head=null;add(10,'head = null. The list is now empty.',{chg:'head'})}
+   else{add(9,'current.next is not current, so there are other nodes.');const pv=s.vars.previous;N(pv).next=N(cu).next;add(12,`previous.next = current.next: ${nm(pv)} now skips over ${x} to ${nm(N(cu).next)}.`,{chg:pv+'.next'});
+    if(cu===s.head){s.head=N(cu).next;add(13,`current was the head, so head moves on to ${nm(s.head)}.`,{chg:'head'})}else add(13,'current is not the head, so head stays the same.')}
+   add(15,'Return true.',{ret:true});return}
+  add(8,`current.data is ${N(cu).v}, not ${x}.`,{a:{id:cu,t:'read'}});s.vars.previous=cu;add(17,`previous = current (${nm(cu)}).`);
+  s.vars.current=N(cu).next;add(18,`current moves on to ${nm(s.vars.current)}.`,{a:{id:s.vars.current,t:'read'}});
+  if(s.vars.current===s.head){add(19,'current is back at head: we have been all the way round. The loop stops.');break}
+  add(19,'current is not head yet, so loop again.')}
+ add(20,`${x} is not in the list. Return false.`,{ret:false})};
+G.circular.printList=c=>{const{s,add,nm,N}=c;
+ add(0,'printList() is called.');
+ if(!s.head){add(1,'head is null, so there is nothing to print.');return}
+ add(1,'head is not null.');s.vars.current=s.head;add(2,`current starts at the head: ${nm(s.head)}.`,{a:{id:s.head,t:'read'}});
+ while(true){const cu=s.vars.current;add(3,'do: run the loop body.');s.o+=N(cu).v+' ';add(4,`Print ${N(cu).v}.`,{a:{id:cu,t:'read'}});
+  s.vars.current=N(cu).next;add(5,`current moves on to ${nm(s.vars.current)}.`,{a:{id:s.vars.current,t:'read'}});
+  if(s.vars.current===s.head){add(6,'current is back at head, so stop. (A while (current != null) loop would never stop here.)');break}
+  add(6,'current is not head, so loop again.')}
+ s.o+='\n';add(7,'Move to a new line.')};
+
+/* ---------- state helpers ---------- */
+function chain(s){const ch=[],seen=new Set();let c=s.head;while(c&&!seen.has(c)){ch.push(c);seen.add(c);c=s.nodes[c].next}return ch}
+function makeList(type,vals){const s={nodes:{},head:null,vars:{},nid:0,o:''};let prev=null;
+ vals.forEach(v=>{const id='n'+(++s.nid);s.nodes[id]={v,next:null,prev:null};if(prev){s.nodes[prev].next=id;if(type==='doubly')s.nodes[id].prev=prev}else s.head=id;prev=id});
+ if(type==='circular'&&prev)s.nodes[prev].next=s.head;return s}
+function cleanup(s){const keep=new Set(chain(s));Object.keys(s.nodes).forEach(id=>{if(!keep.has(id))delete s.nodes[id];else delete s.nodes[id].spot});s.vars={}}
+function listText(type,s){const ch=chain(s);if(!ch.length)return 'empty (head = null)';const v=ch.map(id=>s.nodes[id].v);
+ return type==='doubly'?v.join(' ⇄ ')+' → null':type==='circular'?v.join(' → ')+' → (back to head)':v.join(' → ')+' → null'}
+function run(type,op,x,s){const F=[];
+ const add=(line,say,ex)=>{const f=Object.assign({line,say,s:clone(s)},ex||{});if(x!==undefined)f.x=x;F.push(f)};
+ const N=id=>s.nodes[id],nm=id=>id?`node ${s.nodes[id].v}`:'null';
+ const mk=(v,spot)=>{const id='n'+(++s.nid);s.nodes[id]={v,next:null,prev:null,spot};s.vars.newNode=id;return id};
+ G[type][op]({x,s,add,N,nm,mk});return F}
+
+/* ---------- drawing ---------- */
+const H=48,GAP=58,Y1=86,Y2=240;
+function geo(type){return type==='doubly'?{W:134,cells:[38,58,38]}:{W:108,cells:[62,46]}}
+function draw(type,s,f){
+ const g=geo(type),W=g.W,ch=chain(s),inCh=new Set(ch),pos={};
+ ch.forEach((id,i)=>pos[id]={x:i,r:0});
+ Object.keys(s.nodes).filter(id=>!inCh.has(id)).forEach(id=>{const n=s.nodes[id];let x;
+  if(n.next&&pos[n.next]&&pos[n.next].r===0)x=pos[n.next].x-.5;else if(n.prev&&pos[n.prev]&&pos[n.prev].r===0)x=pos[n.prev].x+.5;
+  else x=n.spot===undefined?ch.length:(n.spot<0?-.5:ch.length);pos[id]={x,r:1}});
+ const xs=Object.values(pos).map(p=>p.x),minx=xs.length?Math.min(...xs):0,maxx=xs.length?Math.max(...xs):0;
+ const X=id=>30+(pos[id].x-minx)*(W+GAP),Yr=id=>pos[id].r?Y2:Y1;
+ const row2=Object.values(pos).some(q=>q.r),back=type==='circular'&&ch.length>0;const SVGH=row2?344:back?262:172;
+ const width=Math.max(480,60+(maxx-minx+1)*(W+GAP)-GAP+40);
+ const refd=new Set(Object.values(s.vars).filter(Boolean));
+ let arrows='',nodes='',labels='';
+ const nextY=type==='doubly'?16:24,prevY=32,nextCx=W-g.cells[g.cells.length-1]/2;
+ const path=(sx,sy,ex,ey,fwd)=>{const dy=ey-sy,dx=ex-sx;
+  if(Math.abs(dy)<2&&(fwd?dx>0:dx<0))return `M${sx},${sy} L${ex},${ey}`;
+  if(Math.abs(dy)<2){const k=fwd?1:-1,d=Math.abs(dx)<W?44:95+Math.abs(dx)*.08;return `M${sx},${sy} C${sx+k*60},${sy+d} ${ex-k*60},${ey+d} ${ex},${ey}`}
+  const k=fwd?1:-1;return `M${sx},${sy} C${sx+k*55},${sy} ${ex-k*55},${ey} ${ex},${ey}`};
+ Object.keys(pos).forEach(id=>{const n=s.nodes[id],x=X(id),y=Yr(id),gone=!inCh.has(id)&&!refd.has(id);
+  const cls=['node'];if(gone)cls.push('gone');if(f.a&&f.a.id===id)cls.push('a-'+f.a.t);if(s.vars.current===id)cls.push('cur');
+  let cx=x,inner='';const names=type==='doubly'?['prev','data','next']:['data','next'];
+  g.cells.forEach((w,i)=>{const nmF=names[i],mid=cx+w/2;
+   if(i>0)inner+=`<line class="ndiv" x1="${cx}" y1="${y}" x2="${cx}" y2="${y+H}"/>`;
+   if(nmF==='data')inner+=`<text class="nval" x="${mid}" y="${y+H/2}">${esc(n.v)}</text>`;
+   else if(!n[nmF])inner+=`<text class="nnull" x="${mid}" y="${y+H/2}">null</text>`;
+   inner+=`<text class="flab" x="${mid}" y="${y+H+13}">${nmF}</text>`;cx+=w});
+  nodes+=`<g class="${cls.join(' ')}"><rect class="nbox" x="${x}" y="${y}" width="${W}" height="${H}" rx="5"/>${inner}${gone?`<text class="gcap" x="${x+W/2}" y="${y+H+28}">unreachable</text>`:''}</g>`;
+  if(n.next&&pos[n.next]){const sx=x+nextCx,sy=y+nextY,ex=X(n.next)-2,ey=Yr(n.next)+nextY,c=f.chg===id+'.next';
+   arrows+=`<circle class="dot" cx="${sx}" cy="${sy}" r="3.5"/><path class="arr${c?' chg':''}${gone?' gone':''}" d="${path(sx,sy,ex,ey,true)}" marker-end="url(#${c?'ma':'mi'}-${type})"/>`}
+  if(type==='doubly'&&n.prev&&pos[n.prev]){const sx=x+g.cells[0]/2,sy=y+prevY,ex=X(n.prev)+W+2,ey=Yr(n.prev)+prevY,c=f.chg===id+'.prev';
+   arrows+=`<circle class="dot" cx="${sx}" cy="${sy}" r="3.5"/><path class="arr prev${c?' chg':''}${gone?' gone':''}" d="${path(sx,sy,ex,ey,false)}" marker-end="url(#${c?'ma':'mi'}-${type})"/>`}});
+ // labels above nodes
+ const lab={};const put=(id,t,k)=>{if(id&&pos[id])(lab[id]=lab[id]||[]).push([t,k])};
+ put(s.head,'head','head');['previous','current','newNode'].forEach(k=>put(s.vars[k],k,k));
+ Object.entries(lab).forEach(([id,ls])=>{const cx=X(id)+(type==='doubly'?g.cells[0]+g.cells[1]/2:g.cells[0]/2),y=Yr(id);
+  labels+=`<line class="lline" x1="${cx}" y1="${y-6-ls.length*16}" x2="${cx}" y2="${y-2}"/>`;
+  ls.forEach(([t,k],i)=>{const ty=y-10-i*17;labels+=`<rect x="${cx-t.length*4.2-4}" y="${ty-12}" width="${t.length*8.4+8}" height="15" style="fill:var(--panel)"/><text class="lbl${k==='head'?' head':''}${f.chg===k?' chg':''}" x="${cx}" y="${ty}">${t}</text>`})});
+ const empty=!s.head?`<text class="empty" x="30" y="${Y1+H/2+5}">head = null: the list is empty</text>`:'';
+ return `<svg viewBox="0 0 ${width} ${SVGH}" style="max-width:${width*1.05}px" role="img" aria-label="Diagram of the linked list"><defs>
+ <marker id="mi-${type}" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--ink)"/></marker>
+ <marker id="ma-${type}" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="13" markerHeight="13" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--acc)"/></marker></defs>
+ ${empty}${nodes}${arrows}${labels}</svg>`}
+
+/* ---------- player ---------- */
+const SPEED={Slow:1500,Normal:900,Fast:420};
+const panels={};
+const label=o=>`${o[0]}(${o[1]??''})`;
+function hlCode(line){return esc(line).replace(/\b(public|private|class|new|void|int|boolean|if|else|while|do|return|null|true|false)\b/g,'<span class="k">$1</span>')}
+function build(p){
+ const s=makeList(p.key,p.start);const fr=[{opIdx:-1,line:null,say:'Ready. Press Step to run the first line, or Play to watch.',s:clone(s),rows:0,end:true}];const rows=[];
+ p.ops.forEach((o,i)=>{cleanup(s);
+  if(p.predict)fr.push({opIdx:i,predict:true,line:null,say:'Predict first, then reveal.',s:clone(s),rows:rows.length});
+  const o0=s.o.length,fs=run(p.key,o[0],o[1],s);let ret;
+  fs.forEach((f,j)=>{if('ret' in f)ret=f.ret;const end=j===fs.length-1;
+   if(end){const pr=s.o.slice(o0).trim();const res=[];if(pr)res.push(`prints ${pr}`);if(ret!==undefined)res.push(`returns ${ret}`);rows.push({op:label(o),res:res.join(', ')||'-',list:listText(p.key,f.s)})}
+   fr.push(Object.assign({opIdx:i,rows:rows.length,lastRet:ret,end},f))})});
+ p.frames=fr;p.rows=rows;p.pos=Math.min(p.pos,fr.length-1)}
+function mount(key){
+ const D=DEF[key],el=$(`#view-${key}`),full='style="grid-column:1 / -1"';
+ const first=Object.values(PRESETS[key])[0];
+ const p={key,el,start:clone(first.start),ops:clone(first.ops),pos:0,predict:false,timer:null,stopAt:null};
+ el.innerHTML=`
+ <div class="card" ${full}><h2>Key operations: ${D.title.toLowerCase()}</h2><p class="rule">${D.rule}</p>
+  <div class="defs">${D.defs.map(([n,t,b])=>`<div class="def"><code>${n}</code><p>${t}</p><span>Big O: <span class="big">${b}</span></span></div>`).join('')}</div>
+  <p class="hint" style="margin-top:10px">${D.note}</p></div>
+ <div class="card bar">
+  <div class="barhead"><h2>Program</h2><div class="prog"></div></div>
+  <div class="ctrl"><button data-a="back">Back</button><button data-a="step">Step</button><button data-a="op">Next operation</button><button data-a="play">Play</button><button data-a="restart">Restart</button>
+  <select data-a="speed" aria-label="Speed">${Object.keys(SPEED).map(k=>`<option${k==='Normal'?' selected':''}>${k}</option>`).join('')}</select>
+  <label><input type="checkbox" data-a="predict"> Predict first</label><span class="grow"></span><span class="progress"></span></div></div>
+ <details class="card edit"><summary>Change the program: load a sequence or add your own operations</summary>
+  <div class="ctrl" style="margin-top:12px"><select data-a="preset" aria-label="Load a sequence">${Object.keys(PRESETS[key]).map(k=>`<option>${esc(k)}</option>`).join('')}</select>
+   <button data-a="load">Load</button><button data-a="clear">Start with an empty list</button></div>
+  <div class="ctrl" style="margin-top:8px"><label for="val-${key}">Value</label><input type="number" id="val-${key}" value="6" min="-99" max="999">
+   ${OPS[key].map(o=>`<button data-add="${o}">${o}(${NOARG.includes(o)?'':'value'})</button>`).join('')}</div>
+  <p class="hint" style="margin-top:8px">Each operation you add goes on the end of the program and runs straight away. The diagram fits about 7 nodes comfortably.</p></details>
+ <div class="card"><h2>${D.title}</h2>
+  <div class="vis"></div>
+  <div class="legend"><span><svg width="34" height="10"><line x1="0" y1="5" x2="26" y2="5" style="stroke:var(--ink);stroke-width:2"/><path d="M26,1 L34,5 L26,9z" style="fill:var(--ink)"/></svg> next</span>${key==='doubly'?'<span><svg width="34" height="10"><line x1="8" y1="5" x2="34" y2="5" style="stroke:var(--ink);stroke-width:2;stroke-dasharray:6 4"/><path d="M8,1 L0,5 L8,9z" style="fill:var(--ink)"/></svg> prev</span>':''}<span><svg width="34" height="10"><line x1="0" y1="5" x2="26" y2="5" style="stroke:var(--acc);stroke-width:3.5"/><path d="M26,1 L34,5 L26,9z" style="fill:var(--acc)"/></svg> just changed (thicker)</span><span>labels above a node = variables that refer to it</span></div>
+  <p class="logical">List from head: <b class="cont"></b></p></div>
+ <div class="side">
+  <div class="card"><h3 class="sub">Class fields <span>(head is a field, so methods use it without it being passed in)</span></h3><pre class="code cls" aria-label="Class fields">${FIELDS[key].map(([l,c])=>`<div>${hlCode(l)}${c?`<span class="cm">  // ${esc(c)}</span>`:''}</div>`).join('')}</pre>
+   <h3 class="sub">Method running now <span>(current values)</span></h3><div class="fields"></div><pre class="code meth" aria-label="Java code"></pre></div>
+  <div class="card" aria-live="polite"><div class="predictbox"></div><p class="say"></p>
+   <div class="out"><span>Returned:</span><span><span class="retv">&nbsp;</span></span><span>Printed:</span><span class="console"></span></div></div>
+ </div>
+ <div class="card" ${full}><h2>Trace table</h2><div class="scroll"><table class="trace"><thead><tr><th>#</th><th>Operation</th><th>Result</th><th>List from head afterwards</th></tr></thead><tbody></tbody></table></div></div>`;
+ p.q=s=>el.querySelector(s);
+ el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.a;
+  if(b.dataset.add){addOp(p,b.dataset.add);return}
+  if(a==='step')step(p);if(a==='back')back(p);if(a==='op')nextOp(p);if(a==='play')toggle(p);
+  if(a==='restart'){stop(p);p.pos=0;render(p,false)}
+  if(a==='load'){stop(p);const pr=PRESETS[key][p.q('[data-a=preset]').value];p.start=clone(pr.start);p.ops=clone(pr.ops);p.pos=0;build(p);render(p,false)}
+  if(a==='clear'){stop(p);p.start=[];p.ops=[];p.pos=0;build(p);render(p,false)}
+  if(a==='reveal')step(p)});
+ p.q('[data-a=predict]').addEventListener('change',e=>{stop(p);p.predict=e.target.checked;const cur=p.frames[p.pos].opIdx;build(p);p.pos=Math.max(0,p.frames.findIndex(f=>f.opIdx===cur));render(p,false)});
+ panels[key]=p;build(p);render(p,false)}
+function render(p,anim){
+ const f=p.frames[p.pos],s=f.s,op=f.opIdx>=0?p.ops[f.opIdx]:null;
+ p.q('.vis').innerHTML=draw(p.key,s,anim?f:{chg:f.chg});
+ p.q('.cont').textContent=listText(p.key,s);
+ const ref=id=>id?`node ${s.nodes[id].v}`:'null';
+ const ch=[['head',ref(s.head)]];['previous','current','newNode'].forEach(k=>{if(k in s.vars)ch.push([k,ref(s.vars[k])])});if(f.x!==undefined&&op)ch.push(['x',f.x]);
+ p.q('.fields').innerHTML=op?ch.map(([k,v])=>`<span class="${f.chg===k?'chg':''}">${k} = ${esc(v)}</span>`).join(''):'';
+ p.q('pre.meth').innerHTML=op?CODE[p.key][op[0]].map((l,i)=>`<div class="${i===f.line?'hl':''}">${hlCode(l)}</div>`).join(''):'<div>// Choose a sequence or add an operation above.</div>';
+ p.q('.say').textContent=f.say;
+ p.q('.predictbox').innerHTML=f.predict?`<div class="predict"><p>${esc(PREDICT[op[0]](op[1]))}</p><button data-a="reveal">Reveal</button></div>`:'';
+ const rv=p.q('.retv');rv.textContent=(f.opIdx>=0&&f.lastRet!==undefined&&!f.predict)?String(f.lastRet):' ';rv.classList.remove('pop');if(anim&&'ret' in f){void rv.offsetWidth;rv.classList.add('pop')}
+ p.q('.console').textContent=s.o.split('\n').slice(-3).join('\n')||' ';
+ const startChip=`<span class="chip start">start: ${p.start.length?esc(p.start.join(', ')):'empty'}</span>`;
+ p.q('.prog').innerHTML=startChip+(p.ops.length?p.ops.map((o,i)=>{const done=i<f.opIdx||(i===f.opIdx&&f.end),now=i===f.opIdx&&!f.end;return `<span class="chip${done?' done':''}${now?' now':''}">${esc(label(o))}</span>`}).join(''):'<span class="hint">No operations yet. Open "Change the program" to add some.</span>');
+ {const pg=p.q('.prog'),c=pg.querySelector('.now')||[...pg.querySelectorAll('.done')].pop();if(c)pg.scrollLeft=Math.max(0,c.offsetLeft-pg.offsetLeft-pg.clientWidth/2+c.offsetWidth/2)}
+ p.q('tbody').innerHTML=p.rows.slice(0,f.rows).map((r,i)=>`<tr class="${i===f.rows-1&&f.end&&f.opIdx>=0?'new':''}"><td class="n">${i+1}</td><td class="mono">${esc(r.op)}</td><td>${esc(r.res)}</td><td class="mono">${esc(r.list)}</td></tr>`).join('')||'<tr><td colspan="4" class="hint">Rows appear here as each operation finishes.</td></tr>';
+ p.q('.progress').textContent=`Step ${p.pos} of ${p.frames.length-1}`;
+ p.q('[data-a=back]').disabled=p.pos===0;const atEnd=p.pos>=p.frames.length-1;
+ ['step','op'].forEach(a=>p.q(`[data-a=${a}]`).disabled=atEnd);
+ p.q('[data-a=play]').textContent=p.timer?'Pause':'Play';p.q('[data-a=play]').disabled=atEnd&&!p.timer}
+function step(p){if(p.pos<p.frames.length-1){p.pos++;render(p,true)}else stop(p)}
+function back(p){stop(p);if(p.pos>0){p.pos--;render(p,false)}}
+function nextOp(p){stop(p);const cur=p.frames[p.pos];let i=p.pos+1;const target=cur.end?cur.opIdx+1:cur.opIdx;
+ while(i<p.frames.length-1&&!(p.frames[i].opIdx===target&&p.frames[i].end))i++;p.pos=Math.min(i,p.frames.length-1);render(p,true)}
+function stop(p){if(p.timer){clearInterval(p.timer);p.timer=null;p.stopAt=null;render(p,false)}}
+function toggle(p){if(p.timer){stop(p);return}if(p.pos>=p.frames.length-1)return;
+ const sp=SPEED[p.q('[data-a=speed]').value];step(p);p.timer=setInterval(()=>{const f=p.frames[p.pos];
+  if(f.predict){stop(p);return}
+  if(p.pos>=p.frames.length-1||(p.stopAt!==null&&f.opIdx===p.stopAt&&f.end)){stop(p);return}step(p)},sp);render(p,false)}
+function addOp(p,op){stop(p);const inp=p.q(`#val-${p.key}`);let v;
+ if(!NOARG.includes(op)){v=parseInt(inp.value,10);if(isNaN(v)){inp.focus();return}v=Math.max(-99,Math.min(999,v));if(/^insert/.test(op))inp.value=Math.floor(Math.random()*90)+10}
+ p.ops.push(v===undefined?[op]:[op,v]);build(p);const idx=p.ops.length-1;p.pos=Math.max(0,p.frames.findIndex(f=>f.opIdx===idx)-1);p.stopAt=idx;toggle(p)}
+
+['singly','doubly','circular'].forEach(mount);
+const TABS=['singly','doubly','circular','practice'];let active='singly';
+function show(t){active=TABS.includes(t)?t:'singly';
+ document.querySelectorAll('[data-view]').forEach(v=>v.hidden=v.dataset.view!==active);
+ document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===active)));
+ Object.values(panels).forEach(stop)}
+document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b)return;show(b.dataset.tab);try{history.replaceState(null,'','#'+b.dataset.tab)}catch(_){location.hash=b.dataset.tab}});
+window.addEventListener('hashchange',()=>show(location.hash.slice(1)));
+show(location.hash.slice(1));
+document.addEventListener('keydown',e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;const p=panels[active];if(!p)return;
+ if(e.key==='ArrowRight'){e.preventDefault();stop(p);step(p)}if(e.key==='ArrowLeft'){e.preventDefault();back(p)}});
+}
+</script>
+</body>
+</html>
