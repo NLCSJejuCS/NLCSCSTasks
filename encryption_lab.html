@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Encryption Lab</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=IBM+Plex+Sans:wght@400;600&family=JetBrains+Mono:wght@400;700&display=swap">
+<style>
+/* Layout: one column workspace with the school banner, five tabs, one activity at a time. Light only, as it sits inside the school's light Google Site. */
+:root {
+  --blue: #0076BE; --sky: #67B2E4; --brown: #844D00; --ink: #000000; --paper: #FFFFFF;
+  --tint: #E6F2FB; --tint-brown: #F6ECE0; --line: #C4DDF0;
+  --purple: #6B2C91; --purple-tint: #F3EAF8; --muted: #3d5566;
+  --display: 'Space Grotesk', Arial, sans-serif; --body: 'IBM Plex Sans', Arial, sans-serif; --mono: 'JetBrains Mono', 'Courier New', monospace;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { background: var(--paper); color: var(--ink); font-family: var(--body); font-size: 16px; line-height: 1.45; margin: 0;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 12px 32px; }
+.wrap { max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+header { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; border-bottom: 4px solid var(--blue); padding-bottom: 14px; position: relative; }
+header::after { content: ""; position: absolute; left: 0; right: 0; bottom: -10px; height: 4px; background: var(--brown); }
+.eyebrow { font-size: 12px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--brown); }
+h1 { font-family: var(--display); font-weight: 700; font-size: clamp(26px, 5vw, 38px); line-height: 1.1; margin: 0; text-wrap: balance; }
+h2 { font-family: var(--display); font-size: 15px; letter-spacing: .1em; text-transform: uppercase; margin: 0; color: var(--blue); }
+h3 { margin: 0; font-family: var(--display); }
+.logo { height: 56px; width: auto; }
+.intro { margin: 0; max-width: 66ch; }
+button { font: inherit; cursor: pointer; }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid var(--brown); outline-offset: 2px; }
+section { display: flex; flex-direction: column; gap: 16px; position: relative; }
+.tabs { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.tab { border: 2px solid var(--blue); background: var(--paper); color: var(--blue); border-radius: 999px; padding: 6px 14px; font-weight: 600; font-size: 14px; }
+.tab[aria-pressed="true"] { background: var(--blue); color: var(--paper); }
+.tab.stretch { border-style: dashed; border-color: var(--brown); color: var(--brown); }
+.tab.stretch[aria-pressed="true"] { background: var(--brown); color: var(--paper); border-style: solid; }
+.tab .tick { color: var(--purple); margin-left: 4px; }
+.tab[aria-pressed="true"] .tick { color: var(--paper); }
+.reset-row { display: flex; justify-content: flex-end; }
+@media (min-width: 761px) { .reset-row { position: absolute; top: 0; right: 0; margin: 0; } section > .reset-row + .why-box, section > .reset-row + .intro { margin-right: 160px; } }
+.reset { border: 2px solid var(--brown); background: var(--paper); color: var(--brown); border-radius: 999px; padding: 6px 14px; font-weight: 600; font-size: 14px; }
+.hint { font-size: 16px; font-weight: 600; color: var(--paper); background: var(--purple); border-radius: 10px; padding: 12px 16px; margin: 0; }
+.hint:empty { display: none; }
+.result { border: 3px solid var(--purple); border-radius: 14px; padding: 18px 20px; background: var(--purple-tint); display: flex; flex-direction: column; gap: 10px; }
+.result h3 { font-size: 22px; color: var(--purple); }
+.result p { margin: 0; }
+.proof { font-family: var(--mono); font-weight: 700; font-size: 22px; color: var(--purple); background: var(--paper); border: 2px dashed var(--purple); border-radius: 10px; padding: 8px 14px; align-self: flex-start; letter-spacing: .06em; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.btn { border: 0; border-radius: 10px; padding: 10px 18px; font-weight: 600; background: var(--blue); color: var(--paper); }
+.btn.alt { background: var(--paper); color: var(--blue); border: 2px solid var(--blue); }
+.btn.warm { background: var(--brown); }
+.btn:disabled { opacity: .45; cursor: default; }
+.why-box { border-left: 6px solid var(--blue); background: var(--tint); border-radius: 0 12px 12px 0; padding: 12px 16px; }
+.why-box p { margin: 0; }
+.why-box p + p { margin-top: 6px; }
+.why-box.warm { border-left-color: var(--brown); background: var(--tint-brown); }
+.step { display: inline-block; align-self: flex-start; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--paper); background: var(--brown); border-radius: 999px; padding: 2px 10px; }
+
+/* Agent bar */
+.agent { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; border: 2px solid var(--line); border-radius: 14px; padding: 12px 14px; }
+.agent label { font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.agent input { font: 700 18px var(--mono); width: 5ch; border: 2px solid var(--line); border-radius: 8px; padding: 6px 8px; text-align: center; }
+.agent .status { font-size: 14px; color: var(--muted); }
+.agent .status b { color: var(--blue); }
+
+/* Match */
+.board { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 110px minmax(0, 2.6fr); row-gap: 9px; align-items: stretch; }
+.board .group-head { grid-column: 1 / -1; margin: 12px 0 2px; padding-bottom: 4px; border-bottom: 2px solid var(--blue); color: var(--blue); font-family: var(--display); font-weight: 700; font-size: 15px; }
+.board .group-head:first-of-type { margin-top: 0; }
+.links { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.term, .meaning { text-align: left; border: 2px solid var(--line); background: var(--paper); color: var(--ink); border-radius: 10px; padding: 7px 14px; min-height: 40px; transition: border-color .15s, background .15s; }
+.term { font-family: var(--display); font-weight: 700; font-size: 16px; display: flex; align-items: center; }
+.meaning { font-size: 15px; display: flex; flex-direction: column; justify-content: center; }
+.term:hover:not(:disabled), .meaning:hover:not(:disabled) { border-color: var(--sky); }
+.term.selected { border-color: var(--blue); background: var(--tint); }
+.term.done, .meaning.done { border-color: var(--purple); background: var(--purple-tint); cursor: default; }
+.term.done { opacity: .6; }
+.wrong { border-color: var(--brown) !important; background: var(--tint-brown) !important; animation: shake .35s; }
+@keyframes shake { 25% { transform: translateX(-6px); } 50% { transform: translateX(6px); } 75% { transform: translateX(-3px); } }
+#v-match .hint { display: block; min-height: 36px; padding: 6px 14px; font-size: 15px; text-align: center; }
+#v-match .hint:empty { visibility: hidden; }
+
+/* Missions */
+.missions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.mission-tab { border: 2px solid var(--line); background: var(--paper); border-radius: 12px; padding: 10px 12px; text-align: left; display: flex; flex-direction: column; gap: 2px; color: var(--ink); }
+.mission-tab small { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--brown); }
+.mission-tab span { font-family: var(--display); font-weight: 700; font-size: 16px; }
+.mission-tab[aria-pressed="true"] { border-color: var(--blue); background: var(--tint); }
+.mission-tab.done small::after { content: " ✓"; color: var(--purple); }
+.mission { border: 2px solid var(--blue); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.mission h3 { font-size: 20px; }
+.mission p { margin: 0; }
+.pane { display: flex; flex-direction: column; gap: 14px; }
+
+/* Cipher wheel + workspace */
+.work { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 18px; align-items: start; }
+@media (max-width: 760px) { .work { grid-template-columns: 1fr; } }
+.wheel-box { display: flex; flex-direction: column; align-items: center; gap: 8px; border: 2px solid var(--line); border-radius: 14px; padding: 12px; }
+.wheel-box svg { width: 100%; max-width: 276px; height: auto; touch-action: none; }
+.wheel-box .inner { transition: transform .25s ease; }
+.wheel-ctrl { display: flex; align-items: center; gap: 10px; }
+.wheel-ctrl button { width: 44px; height: 40px; border-radius: 10px; border: 2px solid var(--brown); background: var(--paper); color: var(--brown); font-weight: 700; font-size: 18px; }
+.wheel-ctrl output { font: 700 16px var(--mono); min-width: 9ch; text-align: center; }
+.wheel-note { font-size: 13px; color: var(--muted); text-align: center; margin: 0; }
+.keycard { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 10px; border: 2px dashed var(--brown); border-radius: 12px; padding: 10px 14px; background: var(--tint-brown); }
+.keycard b { font-family: var(--display); color: var(--brown); }
+.keycard .bin { font: 700 22px var(--mono); letter-spacing: .12em; color: var(--ink); }
+.keystep { border: 2px solid var(--line); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.keystep p { margin: 0; }
+.keyfb { align-self: flex-end; display: flex; align-items: center; min-height: 48px; padding: 0 14px; font-size: 15px; }
+#keyStep .row { align-items: flex-end; }
+#keyStep .row .btn, #keyStep .row input { height: 48px; }
+.kgrid { display: grid; grid-template-columns: 96px repeat(8, minmax(0, 52px)); gap: 4px; }
+.kgrid div { height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 8px; border: 2px solid var(--line); font: 700 18px var(--mono); }
+.kgrid .lbl { border: 0; justify-content: flex-start; font: 600 13px var(--body); }
+.kgrid .pv { color: var(--muted); font-size: 14px; border-style: dashed; }
+.kgrid .on { background: var(--tint); color: var(--blue); border-color: var(--sky); }
+@media (max-width: 640px) { .kgrid { grid-template-columns: 70px repeat(8, minmax(0, 1fr)); } .kgrid div { font-size: 14px; } }
+.places { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; font: 600 11px var(--mono); color: var(--muted); text-align: center; width: 100%; max-width: 300px; }
+.cipher { width: 100%; height: auto; border: 2px solid var(--line); border-radius: 12px; background: var(--paper); display: block; }
+.field { display: flex; flex-direction: column; gap: 6px; font-weight: 600; font-size: 14px; }
+.field input[type=text] { font: 600 18px var(--mono); border: 2px solid var(--line); border-radius: 8px; padding: 10px 12px; text-transform: uppercase; letter-spacing: .08em; width: 100%; }
+.field textarea { font: 600 18px var(--mono); border: 2px solid var(--line); border-radius: 8px; padding: 10px 12px; text-transform: uppercase; letter-spacing: .08em; width: 100%; resize: vertical; min-height: 64px; }
+.field small { font-weight: 400; color: var(--muted); }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+
+/* Sort cards */
+.cards { display: flex; flex-direction: column; gap: 12px; }
+.card { border: 2px solid var(--line); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.card.ok { border-color: var(--purple); background: var(--purple-tint); }
+.card p { margin: 0; }
+.card .q { font-weight: 600; }
+.opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.opt { border: 2px solid var(--blue); background: var(--paper); color: var(--blue); border-radius: 999px; padding: 6px 14px; font-weight: 600; font-size: 14px; }
+.opt.picked { background: var(--purple); border-color: var(--purple); color: var(--paper); }
+.opt:disabled { opacity: .5; cursor: default; }
+.why { font-size: 15px; font-weight: 600; color: var(--paper); background: var(--purple); border-radius: 8px; padding: 8px 12px; margin: 0; }
+.why.no { background: var(--purple-tint); color: var(--purple); border: 2px solid var(--purple); }
+
+/* Padlock scene */
+.scene { border: 2px solid var(--line); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.board-keys { display: flex; flex-wrap: wrap; gap: 10px; }
+.person { flex: 1 1 160px; border-radius: 12px; padding: 10px 12px; background: var(--tint); display: flex; flex-direction: column; gap: 4px; }
+.person b { font-family: var(--display); font-size: 17px; }
+.person span { font-size: 14px; }
+.person.eve { background: var(--tint-brown); }
+.lane { display: grid; grid-template-columns: 80px minmax(0, 1fr) 80px; gap: 8px; align-items: center; }
+.endp { border-radius: 10px; color: var(--paper); font: 700 14px var(--display); display: flex; align-items: center; justify-content: center; height: 56px; text-align: center; }
+.endp.you { background: var(--blue); } .endp.mira { background: var(--ink); }
+.track { position: relative; height: 56px; }
+.track .wire { position: absolute; left: 0; right: 0; top: 50%; height: 3px; background: var(--brown); opacity: .45; }
+.track .eve { position: absolute; left: 50%; top: -6px; transform: translateX(-50%); font: 700 12px var(--body); color: var(--brown); background: var(--tint-brown); border-radius: 999px; padding: 1px 10px; }
+.track .parcel { position: absolute; top: 50%; left: 0; transform: translate(-50%, -50%); font-size: 28px; line-height: 1; transition: left 1.6s ease-in-out; }
+.keybtn { border: 2px solid var(--blue); background: var(--paper); color: var(--ink); border-radius: 12px; padding: 8px 12px; font-weight: 600; font-size: 14px; display: inline-flex; gap: 6px; align-items: center; }
+.keybtn.picked { background: var(--purple); border-color: var(--purple); color: var(--paper); }
+.keybtn:disabled { opacity: .5; cursor: default; }
+
+/* PIN machine */
+.pins { display: flex; gap: 8px; flex-wrap: wrap; }
+.pin { width: 54px; height: 62px; border-radius: 10px; border: 2px solid var(--line); display: flex; align-items: center; justify-content: center; font: 700 30px var(--mono); background: var(--paper); }
+.pin.given { background: var(--tint); border-color: var(--sky); color: var(--blue); }
+.pin input { width: 100%; height: 100%; border: 0; background: transparent; text-align: center; font: inherit; color: var(--ink); border-radius: 8px; }
+.pin.ok { border-color: var(--purple); background: var(--purple-tint); }
+.pin.bad { border-color: var(--brown); background: var(--tint-brown); }
+.rule { display: flex; flex-wrap: wrap; gap: 10px; }
+.rule div { border-radius: 12px; padding: 10px 14px; font-weight: 600; }
+.rule .pub { background: var(--tint); color: var(--blue); }
+.rule .priv { background: var(--tint-brown); color: var(--brown); }
+
+/* Quantum */
+.photons { display: grid; grid-template-columns: 110px repeat(var(--n, 12), minmax(0, 1fr)); gap: 4px; align-items: center; font-size: 14px; overflow-x: auto; }
+.photons .lbl { font-weight: 600; font-size: 13px; }
+.cell { height: 40px; border-radius: 8px; border: 2px solid var(--line); display: flex; align-items: center; justify-content: center; font: 700 18px var(--mono); background: var(--paper); min-width: 34px; }
+.cell.basis { cursor: pointer; color: var(--blue); }
+.cell.basis.x { color: var(--brown); }
+.cell.keep { border-color: var(--purple); background: var(--purple-tint); }
+.cell.drop { opacity: .3; }
+.cell.err { border-color: var(--brown); background: var(--tint-brown); color: var(--brown); }
+.cell.blank { border-style: dashed; color: var(--line); }
+.legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 14px; }
+.legend span { background: var(--tint); border-radius: 999px; padding: 3px 12px; }
+.legend span.x { background: var(--tint-brown); }
+.check { display: inline-flex; gap: 8px; align-items: center; font-weight: 600; }
+.check input { width: 18px; height: 18px; accent-color: var(--brown); }
+
+/* Bit toggles (make your own) */
+.bits { display: flex; gap: 4px; }
+.bitbtn { width: 38px; height: 44px; border-radius: 8px; border: 2px solid var(--blue); background: var(--paper); color: var(--blue); font: 700 20px var(--mono); }
+.bitbtn[aria-pressed="true"] { background: var(--blue); color: var(--paper); }
+.bitwrap { display: flex; flex-direction: column; gap: 4px; }
+.bitwrap .places { max-width: 330px; grid-template-columns: repeat(8, 38px); gap: 4px; }
+.share { border: 3px dashed var(--purple); border-radius: 14px; padding: 14px; background: var(--paper); display: flex; flex-direction: column; gap: 8px; }
+
+/* Teacher */
+table.codes { border-collapse: collapse; font-size: 14px; }
+table.codes th, table.codes td { border: 1px solid var(--line); padding: 4px 10px; text-align: left; }
+table.codes th { background: var(--blue); color: var(--paper); }
+table.codes td { font-family: var(--mono); }
+
+
+/* Quantum: how it works */
+.qdiag { width: 100%; max-width: 640px; height: auto; font-family: 'IBM Plex Sans', Arial, sans-serif; display: block; margin: 0 auto; }
+.qfig { border: 2px solid var(--line); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+.qfig figcaption { font-size: 13px; color: var(--muted); text-align: center; }
+.qrule { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 640px) { .qrule { grid-template-columns: 1fr; } }
+.qrule div { border-radius: 12px; padding: 12px 14px; background: var(--tint); display: flex; flex-direction: column; gap: 6px; }
+.qrule div.x { background: var(--tint-brown); }
+.qrule b { font-family: var(--display); }
+.qrule .sym { font: 700 20px var(--mono); }
+.qsteps { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chips span { border: 2px solid var(--blue); color: var(--blue); border-radius: 999px; padding: 2px 12px; font-weight: 600; font-size: 14px; }
+@media (max-width: 640px) { .board { grid-template-columns: minmax(0, 1fr) 36px minmax(0, 2fr); } .missions { grid-template-columns: 1fr; } .lane { grid-template-columns: 56px minmax(0, 1fr) 56px; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div><span class="eyebrow">IGCSE CS · Unit 2 · Encryption</span><h1>Encryption Lab</h1></div>
+    <img class="logo" src="data:image/webp;base64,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" alt="North London Collegiate School Jeju">
+  </header>
+
+
+  <div class="tabs" role="group" aria-label="Activity">
+    <button class="tab" data-view="match" aria-pressed="true">Key words</button>
+    <button class="tab" data-view="sym" aria-pressed="false">Symmetric</button>
+    <button class="tab" data-view="asym" aria-pressed="false">Asymmetric</button>
+    <button class="tab" data-view="make" aria-pressed="false">Make your own</button>
+    <button class="tab stretch" data-view="quantum" aria-pressed="false">Stretch · Quantum</button>
+  </div>
+
+  <!-- KEY WORDS -->
+  <section id="v-match">
+    <p class="intro">Click a term, then click the meaning that goes with it.</p>
+    <div class="board" id="board"></div>
+    <p class="hint" id="matchHint"></p>
+    <div class="result" id="matchDone" hidden>
+      <h3>✓ Well done! All terms matched.</h3>
+      <p>Remember, encryption does not stop data being intercepted. It stops it being understood.</p>
+      <div class="actions"><button class="btn" data-go="sym">Next: symmetric</button><button class="btn alt" id="matchAgain">Play again</button></div>
+    </div>
+  </section>
+
+  <!-- SYMMETRIC -->
+  <section id="v-sym" hidden>
+    <div class="why-box"><p><b>Symmetric encryption</b> uses <b>one key</b>. The same key encrypts the message and decrypts it. You and Agent Mira both know the key, and nobody else should.</p><p>Your tool is a <b>shift cipher</b>. The key says how far to turn the inner wheel.</p></div>
+    <div class="missions" role="group" aria-label="Symmetric missions">
+      <button class="mission-tab" data-sm="0" aria-pressed="true"><small>Mission 1</small><span>Decrypt Mira's message</span></button>
+      <button class="mission-tab" data-sm="1" aria-pressed="false"><small>Mission 2</small><span>Encrypt a reply</span></button>
+      <button class="mission-tab" data-sm="2" aria-pressed="false"><small>Mission 3</small><span>The catch</span></button>
+    </div>
+    <div class="mission">
+      <div class="pane" id="symWork">
+        <h3 id="symTitle"></h3>
+        <p id="symText"></p>
+        <div class="keystep" id="keyStep">
+          <p style="font-weight:600;font-size:18px">What is the key you agreed on?</p>
+          <div class="kgrid" id="kGrid"></div>
+          <div class="row"><label class="field">Key in denary<input type="text" id="keyIn" inputmode="numeric" maxlength="3" class="nopaste" autocomplete="off" style="width:9ch"></label><button class="btn" id="keyCheck">Check key</button><p class="hint keyfb" id="keyFb"></p></div>
+        </div>
+        <div class="work" id="symMain">
+          <div class="wheel-box" id="wheelBox"></div>
+          <div class="pane">
+            <div class="keycard"><b>Key</b><span class="bin" id="symKey"></span><span class="bin" id="symKeyNote"></span></div>
+            <div><span class="step" id="symStepA">Use the key</span></div>
+            <p id="symLabel" style="font-weight:600"></p>
+            <canvas class="cipher" id="symCanvas" width="640" height="120" aria-label="Message"></canvas>
+            <label class="field"><span id="symAsk"></span><input type="text" id="symAnswer" class="nopaste" autocomplete="off" spellcheck="false"><small>Keep the spaces where they are. Pasting is turned off, so type it yourself.</small></label>
+            <div class="actions"><button class="btn" id="symCheck">Check</button><button class="reset" data-reset="sym">↺ Reset</button></div>
+          </div>
+        </div>
+      </div>
+      <div class="pane" id="symCatch" hidden>
+        <h3>Mission 3: The catch</h3>
+        <p>Symmetric encryption is fast and simple. So what is the problem? Choose an answer for each card and read why.</p>
+        <div class="cards" id="catchCards"></div>
+        <div class="actions"><button class="reset" data-reset="catch">↺ Reset</button></div>
+      </div>
+    </div>
+    <p class="hint" id="symHint"></p>
+    <div class="actions"><button class="btn warm" id="symNext" hidden>Next mission</button></div>
+    <div class="result" id="symDone" hidden>
+      <h3>✓ Symmetric missions complete!</h3>
+      <p>One shared key is quick, but sharing it safely is the hard part. Asymmetric encryption solves that problem.</p>
+      <div class="actions"><button class="btn" data-go="asym">Next: asymmetric</button></div>
+    </div>
+  </section>
+
+  <!-- ASYMMETRIC -->
+  <section id="v-asym" hidden>
+    <div class="why-box"><p><b>Asymmetric encryption</b> uses <b>two different keys</b>. Each agent has a <b>public key</b> that anyone can have and a <b>private key</b> that only they keep.</p><p>Think of the public key as an open padlock that anyone can snap shut. Only the owner's private key opens it again.</p></div>
+    <div class="missions" role="group" aria-label="Asymmetric missions">
+      <button class="mission-tab" data-am="0" aria-pressed="true"><small>Mission 1</small><span>Padlocks</span></button>
+      <button class="mission-tab" data-am="1" aria-pressed="false"><small>Mission 2</small><span>Who can open it?</span></button>
+      <button class="mission-tab" data-am="2" aria-pressed="false"><small>Mission 3</small><span>The PIN machine</span></button>
+    </div>
+    <div class="mission">
+      <div class="pane" id="amPad">
+        <h3>Mission 1: Padlocks</h3>
+        <p>You need to send Agent Mira the meeting place. Eve is listening on the network and copies everything that goes past.</p>
+        <div class="board-keys">
+          <div class="person"><b>You</b><span>🔓 public key: on the noticeboard</span><span>🔑 private key: only you</span></div>
+          <div class="person"><b>Agent Mira</b><span>🔓 public key: on the noticeboard</span><span>🔑 private key: only Mira</span></div>
+          <div class="person eve"><b>Eve</b><span>Can see the noticeboard, so she has every public key.</span></div>
+        </div>
+        <div class="scene">
+          <span class="step">Step 1</span>
+          <p style="margin:0;font-weight:600">Which key do you use to lock (encrypt) the message?</p>
+          <div class="opts" id="padLock"></div>
+          <div class="actions"><button class="reset" data-reset="pad">↺ Reset</button></div>
+          <div class="lane"><div class="endp you">You</div><div class="track"><div class="wire"></div><span class="eve">Eve 👀</span><span class="parcel" id="parcel">📦</span></div><div class="endp mira">Mira</div></div>
+          <div id="padStep2" hidden>
+            <span class="step">Step 2</span>
+            <p style="margin:8px 0;font-weight:600">The box reaches Mira. Which key opens (decrypts) it?</p>
+            <div class="opts" id="padOpen"></div>
+          </div>
+        </div>
+      </div>
+      <div class="pane" id="amCards" hidden>
+        <h3>Mission 2: Who can open it?</h3>
+        <p>Choose an answer for each card and read why.</p>
+        <div class="cards" id="asymCards"></div>
+        <div class="actions"><button class="reset" data-reset="acards">↺ Reset</button></div>
+      </div>
+      <div class="pane" id="amPin" hidden>
+        <h3>Mission 3: The PIN machine</h3>
+        <p>Mira has two number keys. Each one works on single digits, so you only need your times tables.</p>
+        <div class="rule"><div class="pub">🔓 Mira's public key: multiply by 3, keep only the last digit</div><div class="priv">🔑 Mira's private key: multiply by 7, keep only the last digit</div></div>
+        <p style="font-size:14px;color:var(--muted)">Example: 4 × 3 = 12, so 4 becomes 2.</p>
+        <div><span class="step">Part A</span></div>
+        <p style="font-weight:600">Encrypt your PIN for Mira. Which key do you have to use?</p>
+        <div class="pins" id="pinA"></div>
+        <div class="pins" id="pinAin"></div>
+        <div id="pinBWrap" hidden class="pane">
+          <div><span class="step">Part B</span></div>
+          <p style="font-weight:600">Now you are Mira. A PIN arrives, encrypted with your public key. Decrypt it.</p>
+          <div class="pins" id="pinB"></div>
+          <div class="pins" id="pinBin"></div>
+        </div>
+        <div class="actions"><button class="btn" id="pinCheck">Check</button><button class="reset" data-reset="pin">↺ Reset</button></div>
+      </div>
+    </div>
+    <p class="hint" id="asymHint"></p>
+    <div class="actions"><button class="btn warm" id="asymNext" hidden>Next mission</button></div>
+    <div class="result" id="asymDone" hidden>
+      <h3>✓ Asymmetric missions complete!</h3>
+      <p>The public key encrypts and only the matching private key decrypts, so the private key never has to be sent. Real keys are hundreds of digits long, so working out the private key from the public key would take far too long.</p>
+      <div class="actions"><button class="btn" data-go="make">Next: make your own</button></div>
+    </div>
+  </section>
+
+  <!-- MAKE YOUR OWN -->
+  <section id="v-make" hidden>
+    <div class="why-box"><p>Now you are the cryptographer. Encrypt your own message, then crack a secret. You can work with a classmate or on your own at home.</p></div>
+    <div class="missions" role="group" aria-label="Make your own" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+      <button class="mission-tab" data-mk="0" aria-pressed="true"><small>Part 1</small><span>Send a secret</span></button>
+      <button class="mission-tab" data-mk="1" aria-pressed="false"><small>Part 2</small><span>Crack a secret</span></button>
+    </div>
+    <div class="mission">
+      <div class="pane" id="mkSend">
+        <div class="work">
+          <div class="wheel-box" id="wheelBox2"></div>
+          <div class="pane">
+            <div><span class="step">Step 1</span></div>
+            <div class="field">Choose a key by clicking the bits (between 1 and 25)
+              <div class="bitwrap"><div class="places"><span>128</span><span>64</span><span>32</span><span>16</span><span>8</span><span>4</span><span>2</span><span>1</span></div><div class="bits" id="mkBits"></div></div>
+              <small id="mkKeyNote"></small>
+            </div>
+            <div><span class="step">Step 2</span></div>
+            <label class="field">Write your message (10 to 40 letters, A to Z and spaces)<input type="text" id="mkPlain" maxlength="40" autocomplete="off" spellcheck="false"></label>
+            <div><span class="step">Step 3</span></div>
+            <label class="field">Now encrypt it yourself. Set the wheel to your key and type each new letter.<input type="text" id="mkCipher" class="nopaste" maxlength="40" autocomplete="off" spellcheck="false"><small>The lab checks your work. It never does the encryption for you.</small></label>
+            <div class="actions"><button class="btn" id="mkCheck">Check my encryption</button><button class="reset" data-reset="send">↺ Reset</button></div>
+          </div>
+        </div>
+        <div class="share" id="mkShare" hidden>
+          <h3 style="color:var(--purple)">✓ Your ciphertext is correct</h3>
+          <p style="margin:0">Copy the ciphertext <b>by hand</b> onto paper or into the class Google Doc for your partner:</p>
+          <canvas class="cipher" id="mkCanvas" width="640" height="120" aria-label="Your ciphertext"></canvas>
+          <p style="margin:0">Give them the key <b>a different way</b>, for example written in binary on a separate slip. If the key travels with the message, anyone who intercepts it can read it. That is the symmetric key problem!</p>
+          <p style="margin:0"><b>Harder:</b> don't give them the key at all and see if they can crack it by trying every shift.</p>
+          <p style="margin:0"><b>At home?</b> Give it to someone in your family to crack, or go to Part 2 and crack Mira's secret.</p>
+        </div>
+      </div>
+      <div class="pane" id="mkCrack" hidden>
+        <div class="work">
+          <div class="wheel-box" id="wheelBox3"></div>
+          <div class="pane">
+            <div><span class="step">On your own</span></div>
+            <p style="margin:0">Mira sent you a secret but forgot to send the key. Turn the wheel one step at a time until real words appear.</p>
+            <canvas class="cipher" id="ckCanvas" width="640" height="120" aria-label="Mira's ciphertext"></canvas>
+            <label class="field">Type the message you decrypted<input type="text" id="ckSolo" class="nopaste" maxlength="40" autocomplete="off" spellcheck="false"></label>
+            <div class="actions"><button class="btn" id="ckSoloCheck">Check</button><button class="btn alt" id="ckSoloNew">New secret</button></div>
+            <div><span class="step">With a classmate</span></div>
+            <p style="margin:0">Working with someone else? Swap secrets and crack theirs here.</p>
+            <label class="field">Type your classmate's ciphertext exactly<input type="text" id="ckCipher" class="nopaste" maxlength="40" autocomplete="off" spellcheck="false"></label>
+            <label class="field">Type the message you decrypted<input type="text" id="ckPlain" class="nopaste" maxlength="40" autocomplete="off" spellcheck="false"><small>No key? Turn the wheel one step at a time until a real word appears.</small></label>
+            <div class="actions"><button class="btn" id="ckCheck">Check</button><button class="reset" data-reset="crack">↺ Reset</button></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="hint" id="mkHint"></p>
+  </section>
+
+  <!-- QUANTUM -->
+  <section id="v-quantum" hidden>
+    <div class="why-box warm"><p><b>Optional stretch.</b> This is an extension for students thinking about A Level. It is not in the IGCSE exam. Read <b>How it works</b> first, then try the two rounds.</p></div>
+    <div class="missions" role="group" aria-label="Quantum rounds">
+      <button class="mission-tab" id="qLearnTab" aria-pressed="true"><small>Start here</small><span>How it works</span></button>
+      <button class="mission-tab" data-qm="0" aria-pressed="true"><small>Round 1</small><span>A quiet line</span></button>
+      <button class="mission-tab" data-qm="1" aria-pressed="false"><small>Round 2</small><span>Eve is listening</span></button>
+    </div>
+    <div class="mission" id="qLearn">
+      <h3>How quantum cryptography works</h3>
+      <p>The encryption you have used so far depends on <b>maths</b>. It is safe because the maths would take a computer far too long to undo. <b>Quantum cryptography</b> depends on the laws of <b>physics</b> instead. It protects data sent along <b>fibre optic cables</b>.</p>
+      <p>Its main use is to send an <b>encryption key</b> safely. This is called <b>Quantum Key Distribution (QKD)</b>. The most common QKD method is called <b>BB84</b>, and it is the one you will try.</p>
+      <div><span class="step">1 · Qubits</span></div>
+      <p>A normal bit is either 0 or 1. QKD uses a <b>qubit</b> (quantum bit). A qubit is a <b>photon</b>, a tiny particle of light. Until it is measured, a qubit is <b>both 0 and 1</b> at the same time.</p>
+      <div><span class="step">2 · Polarisation</span></div>
+      <p>A photon normally vibrates in every direction. A <b>polarising filter</b> only lets one direction through. This is called <b>polarisation</b>. There are two ways to polarise a photon, called <b>bases</b>.</p>
+      <figure class="qfig" style="margin:0"><svg class="qdiag" viewBox="0 0 640 320" role="img" aria-label="A photon vibrating in all directions passes through four polarising filters. The rectilinear basis gives a horizontal photon for 0 and a vertical photon for 1. The diagonal basis gives a photon at 45 degrees for 0 and at 135 degrees for 1."><defs><marker id="qb" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#0076BE"/></marker><marker id="qr" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#844D00"/></marker><marker id="qk" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#000"/></marker><marker id="qa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#3d5566"/></marker></defs><circle cx="85" cy="165" r="58" fill="#F6ECE0"/><line x1="43.0" y1="165.0" x2="127.0" y2="165.0" stroke="#000" stroke-width="2.5" marker-start="url(#qk)" marker-end="url(#qk)"/><line x1="48.6" y1="186.0" x2="121.4" y2="144.0" stroke="#000" stroke-width="2.5" marker-start="url(#qk)" marker-end="url(#qk)"/><line x1="64.0" y1="201.4" x2="106.0" y2="128.6" stroke="#000" stroke-width="2.5" marker-start="url(#qk)" marker-end="url(#qk)"/><line x1="85.0" y1="207.0" x2="85.0" y2="123.0" stroke="#000" stroke-width="2.5" marker-start="url(#qk)" marker-end="url(#qk)"/><line x1="106.0" y1="201.4" x2="64.0" y2="128.6" stroke="#000" stroke-width="2.5" marker-start="url(#qk)" marker-end="url(#qk)"/><line x1="121.4" y1="186.0" x2="48.6" y2="144.0" stroke="#000" stroke-width="2.5" marker-start="url(#qk)" marker-end="url(#qk)"/><circle cx="85" cy="165" r="9" fill="#FFF" stroke="#000" stroke-width="2"/><text x="85" y="248" text-anchor="middle" font-size="14" font-weight="600" fill="#000">Photon</text><text x="85" y="266" text-anchor="middle" font-size="13" fill="#3d5566">vibrates in all</text><text x="85" y="282" text-anchor="middle" font-size="13" fill="#3d5566">directions</text><path d="M150 165 C200 165 200 55 246 55" fill="none" stroke="#3d5566" stroke-width="1.5" stroke-dasharray="4 4" marker-end="url(#qa)"/><rect x="250" y="31" width="48" height="48" rx="6" fill="#fff" stroke="#0076BE" stroke-width="2.5"/><line x1="257.0" y1="67.0" x2="291.0" y2="67.0" stroke="#0076BE" stroke-width="2" opacity=".6"/><line x1="257.0" y1="55.0" x2="291.0" y2="55.0" stroke="#0076BE" stroke-width="2" opacity=".6"/><line x1="257.0" y1="43.0" x2="291.0" y2="43.0" stroke="#0076BE" stroke-width="2" opacity=".6"/><line x1="304" y1="55" x2="350" y2="55" stroke="#3d5566" stroke-width="1.5" marker-end="url(#qa)"/><line x1="365.0" y1="55.0" x2="405.0" y2="55.0" stroke="#0076BE" stroke-width="4" marker-start="url(#qb)" marker-end="url(#qb)"/><text x="420" y="62" font-family="JetBrains Mono, monospace" font-size="20" font-weight="700" fill="#0076BE">= 0</text><path d="M150 165 C200 165 200 125 246 125" fill="none" stroke="#3d5566" stroke-width="1.5" stroke-dasharray="4 4" marker-end="url(#qa)"/><rect x="250" y="101" width="48" height="48" rx="6" fill="#fff" stroke="#0076BE" stroke-width="2.5"/><line x1="286.0" y1="142.0" x2="286.0" y2="108.0" stroke="#0076BE" stroke-width="2" opacity=".6"/><line x1="274.0" y1="142.0" x2="274.0" y2="108.0" stroke="#0076BE" stroke-width="2" opacity=".6"/><line x1="262.0" y1="142.0" x2="262.0" y2="108.0" stroke="#0076BE" stroke-width="2" opacity=".6"/><line x1="304" y1="125" x2="350" y2="125" stroke="#3d5566" stroke-width="1.5" marker-end="url(#qa)"/><line x1="385.0" y1="145.0" x2="385.0" y2="105.0" stroke="#0076BE" stroke-width="4" marker-start="url(#qb)" marker-end="url(#qb)"/><text x="420" y="132" font-family="JetBrains Mono, monospace" font-size="20" font-weight="700" fill="#0076BE">= 1</text><path d="M150 165 C200 165 200 205 246 205" fill="none" stroke="#3d5566" stroke-width="1.5" stroke-dasharray="4 4" marker-end="url(#qa)"/><rect x="250" y="181" width="48" height="48" rx="6" fill="#fff" stroke="#844D00" stroke-width="2.5"/><line x1="270.5" y1="225.5" x2="294.5" y2="201.5" stroke="#844D00" stroke-width="2" opacity=".6"/><line x1="262.0" y1="217.0" x2="286.0" y2="193.0" stroke="#844D00" stroke-width="2" opacity=".6"/><line x1="253.5" y1="208.5" x2="277.5" y2="184.5" stroke="#844D00" stroke-width="2" opacity=".6"/><line x1="304" y1="205" x2="350" y2="205" stroke="#3d5566" stroke-width="1.5" marker-end="url(#qa)"/><line x1="370.9" y1="219.1" x2="399.1" y2="190.9" stroke="#844D00" stroke-width="4" marker-start="url(#qr)" marker-end="url(#qr)"/><text x="420" y="212" font-family="JetBrains Mono, monospace" font-size="20" font-weight="700" fill="#844D00">= 0</text><path d="M150 165 C200 165 200 275 246 275" fill="none" stroke="#3d5566" stroke-width="1.5" stroke-dasharray="4 4" marker-end="url(#qa)"/><rect x="250" y="251" width="48" height="48" rx="6" fill="#fff" stroke="#844D00" stroke-width="2.5"/><line x1="294.5" y1="278.5" x2="270.5" y2="254.5" stroke="#844D00" stroke-width="2" opacity=".6"/><line x1="286.0" y1="287.0" x2="262.0" y2="263.0" stroke="#844D00" stroke-width="2" opacity=".6"/><line x1="277.5" y1="295.5" x2="253.5" y2="271.5" stroke="#844D00" stroke-width="2" opacity=".6"/><line x1="304" y1="275" x2="350" y2="275" stroke="#3d5566" stroke-width="1.5" marker-end="url(#qa)"/><line x1="399.1" y1="289.1" x2="370.9" y2="260.9" stroke="#844D00" stroke-width="4" marker-start="url(#qr)" marker-end="url(#qr)"/><text x="420" y="282" font-family="JetBrains Mono, monospace" font-size="20" font-weight="700" fill="#844D00">= 1</text><text x="274" y="20" text-anchor="middle" font-size="13" font-weight="600" fill="#3d5566">Polarising filters</text><path d="M478 35 h8 v110 h-8" fill="none" stroke="#0076BE" stroke-width="2.5"/><text x="498" y="86.0" font-family="Space Grotesk, Arial" font-size="17" font-weight="700" fill="#0076BE">Rectilinear</text><text x="498" y="106.0" font-family="Space Grotesk, Arial" font-size="17" font-weight="700" fill="#0076BE">basis ( + )</text><path d="M478 185 h8 v110 h-8" fill="none" stroke="#844D00" stroke-width="2.5"/><text x="498" y="236.0" font-family="Space Grotesk, Arial" font-size="17" font-weight="700" fill="#844D00">Diagonal</text><text x="498" y="256.0" font-family="Space Grotesk, Arial" font-size="17" font-weight="700" fill="#844D00">basis ( × )</text></svg><figcaption>A photon passing through four polarising filters. Each basis has one direction for 0 and one direction for 1.</figcaption></figure>
+      <div><span class="step">3 · Measuring</span></div>
+      <p>To read a photon, the receiver measures it with a basis. What happens depends on whether it is the same basis the sender used.</p>
+      <div class="qrule">
+        <div><b>Same basis</b><span>Sent as <span class="sym">↑</span> (1) with +. Measured with +. Read as <span class="sym">↑</span> (1).</span><span>The result is always correct. A photon sent as 1 is read as 1.</span></div>
+        <div class="x"><b>Different basis</b><span>Sent as <span class="sym">↑</span> (1) with +. Measured with ×. Read as <span class="sym">↗</span> or <span class="sym">↖</span>.</span><span>The result is random, a 50-50 chance of 0 or 1. The original information is lost, and the photon is changed.</span></div>
+      </div>
+      <div><span class="step">4 · Sharing a key with BB84</span></div>
+      <ol class="qsteps">
+        <li>The sender polarises each photon using a basis picked at random.</li>
+        <li>The receiver measures each photon using a basis picked at random.</li>
+        <li>They tell each other which <b>basis</b> they used for each photon. They never say the bits, so it does not matter who hears.</li>
+        <li>They keep only the bits where the bases matched. These bits are the secret key.</li>
+      </ol>
+      <div class="why-box warm"><p><b>Why can't an eavesdropper hide?</b> To read a photon, Eve has to measure it. If she picks the wrong basis, she changes the photon. So the sender and receiver check a few of their kept bits. If some do not match, someone was listening.</p></div>
+      <p style="font-weight:600">Key words</p>
+      <div class="chips"><span>Photon</span><span>Qubit</span><span>Polarisation</span><span>Basis</span><span>QKD</span><span>BB84</span></div>
+      <div class="actions"><button class="btn warm" id="qStart">Start Round 1</button></div>
+    </div>
+    <div class="mission" id="qRoundPane">
+      <h3 id="qTitle"></h3>
+      <p id="qText"></p>
+      <div class="legend"><span>+ rectilinear basis: → = 0, ↑ = 1</span><span class="x">× diagonal basis: ↗ = 0, ↖ = 1</span></div>
+      <div><span class="step" id="qStep">Step 1</span></div>
+      <p id="qAsk" style="font-weight:600;margin:0"></p>
+      <div class="photons" id="qGrid"></div>
+      <div class="actions"><button class="btn" id="qGo"></button><button class="btn alt" id="qRandom">Pick bases for me</button><button class="reset" data-reset="quantum">↺ Reset</button></div>
+    </div>
+    <p class="hint" id="qHint"></p>
+    <div class="actions"><button class="btn warm" id="qNext" hidden>Next round</button></div>
+    <div class="cards" id="qCards" hidden></div>
+    <div class="result" id="qDone" hidden>
+      <h3>✓ Quantum stretch complete!</h3>
+      <p>Measuring a photon changes it, so an eavesdropper always leaves a trace. That is why quantum key distribution can detect a listener, and why it is being tested for banks and governments.</p>
+    </div>
+  </section>
+
+</div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  function shuffle(a, rnd) { rnd = rnd || Math.random; a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(rnd() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  function mulberry(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; var t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  function hash(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  function shiftText(t, k) { return t.toUpperCase().split('').map(function (ch) { var i = A.indexOf(ch); return i < 0 ? ch : A[(i + k + 26) % 26]; }).join(''); }
+  function clean(t) { return (t || '').toUpperCase().replace(/[^A-Z ]/g, '').replace(/\s+/g, ' ').trim(); }
+  function bin8(n) { return n.toString(2).padStart(8, '0'); }
+
+  /* no pasting: students think and type */
+  document.querySelectorAll('.nopaste').forEach(function (el) {
+    ['paste', 'drop'].forEach(function (ev) { el.addEventListener(ev, function (e) { e.preventDefault(); var h = el.closest('section').querySelector('.hint'); if (h) h.textContent = 'Pasting is turned off. Type it yourself, letter by letter.'; }); });
+  });
+
+  var agent = null;
+
+  /* tabs */
+  var VIEWS = ['match', 'sym', 'asym', 'make', 'quantum'], current = 'match';
+  function show(v) {
+    current = v; window.scrollTo(0, 0);
+    VIEWS.forEach(function (k) { $('v-' + k).hidden = k !== v; });
+    document.querySelectorAll('.tab').forEach(function (t) { t.setAttribute('aria-pressed', String(t.dataset.view === v)); });
+    if (v === 'match') drawLinks();
+    if (v === 'sym') drawSymCanvas();
+  }
+  document.querySelectorAll('.tab').forEach(function (t) { t.addEventListener('click', function () { show(t.dataset.view); }); });
+  document.querySelectorAll('[data-go]').forEach(function (b) { b.addEventListener('click', function () { show(b.dataset.go); }); });
+  function markTab(v) { (NEXT[v] || []).forEach(function (n) { openTabs[n] = true; }); if (typeof refreshTabs === 'function') refreshTabs(); var t = document.querySelector('.tab[data-view="' + v + '"]'); if (t && !t.querySelector('.tick')) { var s = document.createElement('span'); s.className = 'tick'; s.textContent = '✓'; t.appendChild(s); } }
+  /* every tab and mission is always open, students can go to any section */
+  var teacherMode = true, openTabs = { match: true }, NEXT = { match: ['sym'], sym: ['asym'], asym: ['make', 'quantum'] };
+  function lockBtn(b, locked) { b.disabled = locked; b.classList.toggle('locked', locked); if (locked) b.title = 'Finish the task before this one to unlock it'; else b.removeAttribute('title'); }
+  function refreshTabs() { document.querySelectorAll('.tab').forEach(function (t) { lockBtn(t, !(teacherMode || openTabs[t.dataset.view])); }); }
+  function lockMissions(sel, key, doneMap) { document.querySelectorAll(sel).forEach(function (t) { var m = Number(t.dataset[key]); lockBtn(t, !(teacherMode || m === 0 || doneMap[m - 1])); }); }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-reset]'); if (!b) return; var k = b.dataset.reset;
+    if (k === 'sym') { $('symAnswer').value = ''; wheel1.reset(); $('symHint').textContent = 'Reset. Your key is still worked out, so turn the wheel again and have another go.'; }
+    else if (k === 'catch') { $('symHint').textContent = ''; buildCatch(); }
+    else if (k === 'pad') { $('asymHint').textContent = ''; setupPad(); }
+    else if (k === 'acards') { $('asymHint').textContent = ''; setAsym(1); }
+    else if (k === 'pin') { $('asymHint').textContent = ''; setupPin(); }
+    else if (k === 'send') { $('mkBits').querySelectorAll('.bitbtn').forEach(function (x) { x.setAttribute('aria-pressed', 'false'); x.textContent = '0'; }); readBits(); $('mkPlain').value = ''; $('mkCipher').value = ''; wheel2.reset(); $('mkShare').hidden = true; $('mkHint').textContent = ''; }
+    else if (k === 'crack') { $('ckCipher').value = ''; $('ckPlain').value = ''; $('ckSolo').value = ''; wheel3.reset(); $('mkHint').textContent = ''; }
+    else if (k === 'quantum') { setQ(qRound); }
+  });
+
+  /* ---------- match ---------- */
+  var PAIRS = [
+    ['Encryption', 'Scrambling data so that it cannot be understood if it is intercepted.', 'a'],
+    ['Plaintext', 'The original data before it is encrypted.', 'a'],
+    ['Ciphertext', 'The data after it has been encrypted.', 'a'],
+    ['Encryption key', 'A value used with the algorithm to encrypt or decrypt the data.', 'a'],
+    ['Eavesdropper', 'Someone who secretly intercepts data as it travels across a network.', 'a'],
+    ['Symmetric encryption', 'The same key is used to encrypt and to decrypt the data.', 'b'],
+    ['Asymmetric encryption', 'Two different keys are used: a public key to encrypt and a private key to decrypt.', 'b'],
+    ['Public key', 'A key that anyone can have, used to encrypt data being sent to its owner.', 'b'],
+    ['Private key', 'A key kept secret by its owner, used to decrypt data sent to them.', 'b']
+  ];
+  var GROUPS = [['a', 'The basics'], ['b', 'Types of encryption']], sel = null, done = 0, links = [];
+  function newMatch() {
+    sel = null; done = 0; links = []; $('matchHint').textContent = ''; $('matchDone').hidden = true;
+    var B = $('board'); B.innerHTML = '<svg class="links" id="links" aria-hidden="true"></svg>';
+    GROUPS.forEach(function (g) {
+      var items = PAIRS.filter(function (p) { return p[2] === g[0]; }), ts = shuffle(items), ms = shuffle(items);
+      var hd = document.createElement('h3'); hd.className = 'group-head'; hd.textContent = g[1]; B.appendChild(hd);
+      ts.forEach(function (p, i) {
+        var b = document.createElement('button'); b.className = 'term'; b.textContent = p[0]; b.dataset.k = p[0];
+        b.addEventListener('click', function () { if (b.disabled) return; document.querySelectorAll('.term.selected').forEach(function (x) { x.classList.remove('selected'); }); b.classList.add('selected'); sel = b; $('matchHint').textContent = 'Now click the meaning of “' + p[0] + '”.'; });
+        var m = document.createElement('button'); m.className = 'meaning'; m.dataset.k = ms[i][0]; m.textContent = ms[i][1];
+        m.addEventListener('click', function () {
+          if (m.disabled) return;
+          if (!sel) { $('matchHint').textContent = 'Click a term on the left first.'; return; }
+          if (sel.dataset.k === m.dataset.k) {
+            sel.classList.remove('selected'); sel.classList.add('done'); sel.disabled = true; m.classList.add('done'); m.disabled = true;
+            links.push([sel, m]); drawLinks(); $('matchHint').textContent = '✓ Correct! “' + sel.dataset.k + '” matched.'; sel = null; done++;
+            if (done === PAIRS.length) { $('matchHint').textContent = ''; $('matchDone').hidden = false; markTab('match'); }
+          } else {
+            [sel, m].forEach(function (x) { x.classList.remove('wrong'); void x.offsetWidth; x.classList.add('wrong'); setTimeout(function () { x.classList.remove('wrong'); }, 600); });
+            $('matchHint').textContent = 'Not that one. “' + sel.dataset.k + '” is still selected, so try another meaning.';
+          }
+        });
+        B.appendChild(b); B.appendChild(document.createElement('span')); B.appendChild(m);
+      });
+    });
+    drawLinks();
+  }
+  function drawLinks() {
+    var B = $('board'), svg = $('links'); if (!svg || B.offsetParent === null) return;
+    var bb = B.getBoundingClientRect(); svg.setAttribute('viewBox', '0 0 ' + bb.width + ' ' + bb.height);
+    var h = '';
+    links.forEach(function (pr) {
+      var a = pr[0].getBoundingClientRect(), b = pr[1].getBoundingClientRect();
+      var x1 = a.right - bb.left, y1 = a.top + a.height / 2 - bb.top, x2 = b.left - bb.left, y2 = b.top + b.height / 2 - bb.top, mx = (x1 + x2) / 2;
+      h += '<path d="M' + x1 + ' ' + y1 + ' C' + mx + ' ' + y1 + ' ' + mx + ' ' + y2 + ' ' + x2 + ' ' + y2 + '" fill="none" stroke="#6B2C91" stroke-width="3"/><circle cx="' + x1 + '" cy="' + y1 + '" r="6" fill="#6B2C91" stroke="#fff" stroke-width="2"/><circle cx="' + x2 + '" cy="' + y2 + '" r="6" fill="#6B2C91" stroke="#fff" stroke-width="2"/>';
+    });
+    svg.innerHTML = h;
+  }
+  window.addEventListener('resize', function () { drawLinks(); });
+  $('matchAgain').addEventListener('click', newMatch);
+
+  /* ---------- cipher wheel ---------- */
+  function makeWheel(box) {
+    var NS = 'http://www.w3.org/2000/svg', st = 360 / 26, k = 0;
+    var svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', '-150 -150 300 300'); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'Cipher wheel');
+    var h = '<circle r="146" fill="#E6F2FB" stroke="#67B2E4" stroke-width="2"/><circle r="104" fill="#F6ECE0" stroke="#844D00" stroke-width="2"/><circle r="62" fill="#fff" stroke="#C4DDF0" stroke-width="2"/>';
+    for (var i = 0; i < 26; i++) { var a = (i * st - 90) * Math.PI / 180; h += '<text x="' + (126 * Math.cos(a)).toFixed(1) + '" y="' + (126 * Math.sin(a)).toFixed(1) + '" text-anchor="middle" dominant-baseline="central" font-family="JetBrains Mono, monospace" font-weight="700" font-size="16" fill="#0076BE">' + A[i] + '</text>'; var b = ((i + .5) * st - 90) * Math.PI / 180; h += '<line x1="' + (104 * Math.cos(b)).toFixed(1) + '" y1="' + (104 * Math.sin(b)).toFixed(1) + '" x2="' + (146 * Math.cos(b)).toFixed(1) + '" y2="' + (146 * Math.sin(b)).toFixed(1) + '" stroke="#C4DDF0"/>'; }
+    h += '<g class="inner">';
+    for (var j = 0; j < 26; j++) { var c = (j * st - 90) * Math.PI / 180; h += '<text x="' + (84 * Math.cos(c)).toFixed(1) + '" y="' + (84 * Math.sin(c)).toFixed(1) + '" text-anchor="middle" dominant-baseline="central" font-family="JetBrains Mono, monospace" font-weight="700" font-size="15" fill="#844D00" transform="rotate(' + (j * st) + ' ' + (84 * Math.cos(c)).toFixed(1) + ' ' + (84 * Math.sin(c)).toFixed(1) + ')">' + A[j] + '</text>'; }
+    h += '</g><text y="-10" text-anchor="middle" font-family="IBM Plex Sans, Arial" font-size="12" fill="#0076BE" font-weight="600">outer: plaintext</text><text y="10" text-anchor="middle" font-family="IBM Plex Sans, Arial" font-size="12" fill="#844D00" font-weight="600">inner: ciphertext</text><path d="M0 -148 l-7 -0 l7 12 l7 -12 z" fill="#000"/>';
+    svg.innerHTML = h; box.appendChild(svg);
+    var inner = svg.querySelector('.inner'), turns = 0;
+    var ctrl = document.createElement('div'); ctrl.className = 'wheel-ctrl';
+    var l = document.createElement('button'); l.textContent = '◀'; l.setAttribute('aria-label', 'Turn wheel back one');
+    var o = document.createElement('output'); var r = document.createElement('button'); r.textContent = '▶'; r.setAttribute('aria-label', 'Turn wheel on one');
+    ctrl.appendChild(l); ctrl.appendChild(o); ctrl.appendChild(r); box.appendChild(ctrl);
+    var note = document.createElement('p'); note.className = 'wheel-note'; note.textContent = 'Turn the inner wheel by the key. Each outer letter sits above its encrypted letter.'; box.appendChild(note);
+    function set(n) { turns = n; k = ((n % 26) + 26) % 26; inner.style.transform = 'rotate(' + (-n * st) + 'deg)'; inner.style.transformOrigin = '0 0'; o.textContent = 'Shift ' + k; }
+    l.addEventListener('click', function () { set(turns - 1); }); r.addEventListener('click', function () { set(turns + 1); });
+    set(0);
+    return { reset: function () { set(0); }, get: function () { return k; } };
+  }
+  var wheel1 = makeWheel($('wheelBox')), wheel2 = makeWheel($('wheelBox2')), wheel3 = makeWheel($('wheelBox3'));
+
+  function drawText(canvas, text, colour) {
+    var ctx = canvas.getContext('2d'), W = canvas.width, maxPer = 20, words = text.split(' '), lines = [], cur = '';
+    words.forEach(function (w) { if ((cur + ' ' + w).trim().length > maxPer) { lines.push(cur.trim()); cur = w; } else cur = (cur + ' ' + w).trim(); }); if (cur) lines.push(cur);
+    var cell = 30, lh = 52; canvas.height = Math.max(90, lines.length * lh + 30);
+    ctx.clearRect(0, 0, W, canvas.height); ctx.font = '700 26px "JetBrains Mono", monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    lines.forEach(function (ln, li) {
+      var x0 = (W - ln.length * cell) / 2, y = 30 + li * lh + 10;
+      ln.split('').forEach(function (ch, i) {
+        if (ch === ' ') return; var x = x0 + i * cell + cell / 2;
+        ctx.fillStyle = '#F6ECE0'; ctx.fillRect(x - 13, y - 20, 26, 40); ctx.fillStyle = colour || '#844D00'; ctx.fillText(ch, x, y + 1);
+      });
+    });
+  }
+
+  /* ---------- symmetric ---------- */
+  var DEC = ['MEET ME AT THE LIBRARY', 'THE CODE IS IN THE BOX', 'BRING YOUR LAPTOP', 'LUNCH IS AT NOON', 'CHECK THE PARITY BIT', 'THE QUIZ IS ON FRIDAY', 'LOOK UNDER THE DESK', 'SEND IT AGAIN', 'THE PRINTER IS JAMMED', 'SAVE YOUR WORK OFTEN', 'THE KEY IS ON THE SHELF', 'WAIT BY THE GATE'];
+  var ENC = ['SEE YOU AT SIX', 'I HAVE THE FILE', 'ON MY WAY', 'GOT YOUR MESSAGE', 'MISSION COMPLETE', 'NOTHING TO REPORT', 'ALL CLEAR', 'SAFE AND SOUND'];
+  var sym = {}, symM = 0, symDoneM = {};
+  function genSym(a) {
+    var r = mulberry(a ? hash('agent' + a + 'sym') : Math.floor(Math.random() * 1e9)), o = {};
+    o.dec = DEC[Math.floor(r() * DEC.length)]; o.k1 = 3 + Math.floor(r() * 11);
+    o.enc = ENC[Math.floor(r() * ENC.length)]; do { o.k2 = 2 + Math.floor(r() * 12); } while (o.k2 === o.k1);
+    return o;
+  }
+  function newSym() {
+    var g = genSym(agent); sym.dec = g.dec; sym.k1 = g.k1; sym.enc = g.enc; sym.k2 = g.k2;
+    sym.tries = 0; symDoneM = {}; $('symDone').hidden = true;
+    document.querySelectorAll('#v-sym .mission-tab').forEach(function (t) { t.classList.remove('done'); });
+    setSym(0);
+  }
+  function setSym(m) {
+    symM = m; sym.tries = 0; $('symHint').textContent = ''; $('symNext').hidden = true; wheel1.reset();
+    document.querySelectorAll('#v-sym .mission-tab').forEach(function (t) { t.setAttribute('aria-pressed', String(Number(t.dataset.sm) === m)); });
+    lockMissions('#v-sym .mission-tab', 'sm', symDoneM);
+    $('symWork').hidden = m === 2; $('symCatch').hidden = m !== 2; $('symAnswer').value = '';
+    if (m < 2) { sym.keyOK = false; $('keyStep').hidden = false; $('symMain').hidden = true; $('keyIn').value = ''; $('keyFb').textContent = ''; buildKeyGrid(m === 0 ? sym.k1 : sym.k2); $('symKeyNote').textContent = ''; }
+    if (m === 0) {
+      $('symTitle').textContent = 'Mission 1: Decrypt Mira’s message';
+      $('symText').textContent = 'Mira sent you an encrypted message. You both agreed the key in person last week.';
+      $('symKey').textContent = bin8(sym.k1); $('symLabel').textContent = 'Ciphertext from Mira:'; $('symAsk').textContent = 'Type the plaintext (the decrypted message)';
+    } else if (m === 1) {
+      $('symTitle').textContent = 'Mission 2: Encrypt a reply';
+      $('symText').textContent = 'Reply to Mira. This time you agreed a new key, so turn the wheel again.';
+      $('symKey').textContent = bin8(sym.k2); $('symLabel').textContent = 'Your reply (plaintext):'; $('symAsk').textContent = 'Type the ciphertext (the encrypted reply)';
+    } else buildCatch();
+    drawSymCanvas();
+  }
+  function buildKeyGrid(k) {
+    var b = bin8(k), h = '<div class="lbl">Place value</div>';
+    [128, 64, 32, 16, 8, 4, 2, 1].forEach(function (v) { h += '<div class="pv">' + v + '</div>'; });
+    h += '<div class="lbl">Key</div>';
+    b.split('').forEach(function (d) { h += '<div class="' + (d === '1' ? 'on' : '') + '">' + d + '</div>'; });
+    $('kGrid').innerHTML = h;
+  }
+  function checkKey() {
+    var k = symM === 0 ? sym.k1 : sym.k2, v = parseInt($('keyIn').value, 10);
+    if (isNaN(v)) { $('keyFb').textContent = 'Type the key as a denary number first.'; return; }
+    if (v === k) {
+      sym.keyOK = true; $('symMain').hidden = false; $('symKeyNote').textContent = '= ' + k;
+      $('keyFb').textContent = '✓ Correct, the key is ' + k + '.'; $('symHint').textContent = '';
+      drawSymCanvas(); return;
+    }
+    $('keyFb').textContent = 'Not quite. Add the place values with a 1 underneath.';
+  }
+  $('keyCheck').addEventListener('click', checkKey);
+  $('keyIn').addEventListener('keydown', function (e) { if (e.key === 'Enter') checkKey(); });
+  function drawSymCanvas() { if (symM === 0) drawText($('symCanvas'), shiftText(sym.dec, sym.k1)); else if (symM === 1) drawText($('symCanvas'), sym.enc, '#0076BE'); }
+  function checkSym() {
+    var got = clean($('symAnswer').value), want = symM === 0 ? sym.dec : shiftText(sym.enc, sym.k2), key = symM === 0 ? sym.k1 : sym.k2;
+    if (!got) { $('symHint').textContent = 'Type your answer first.'; return; }
+    if (got === want) {
+      symDoneM[symM] = true; document.querySelector('#v-sym .mission-tab[data-sm="' + symM + '"]').classList.add('done'); lockMissions('#v-sym .mission-tab', 'sm', symDoneM);
+      $('symHint').textContent = symM === 0 ? '✓ Decrypted! You turned each ciphertext letter back by the key. Same key, both directions: that is symmetric encryption.' : '✓ Encrypted! Mira can decrypt it with the same key. Anyone without the key just sees nonsense.';
+      $('symNext').hidden = false; $('symNext').textContent = 'Next mission'; return;
+    }
+    sym.tries++;
+    var right = 0, g = got.replace(/ /g, ''), w = want.replace(/ /g, '');
+    for (var i = 0; i < Math.min(g.length, w.length); i++) if (g[i] === w[i]) right++;
+    var msg = right + ' of ' + w.length + ' letters are right. ';
+    if (wheel1.get() !== key) msg += 'Check your wheel: is it set to the key? Use the place values 128, 64, 32, 16, 8, 4, 2, 1 to turn the binary into denary.';
+    else msg += symM === 0 ? 'Your wheel is set correctly. Find each ciphertext letter on the inner ring and read the outer letter above it.' : 'Your wheel is set correctly. Find each plaintext letter on the outer ring and type the inner letter below it.';
+    $('symHint').textContent = msg;
+  }
+  $('symCheck').addEventListener('click', checkSym);
+  $('symAnswer').addEventListener('keydown', function (e) { if (e.key === 'Enter') checkSym(); });
+  $('symNext').addEventListener('click', function () { setSym(symM + 1); });
+  document.querySelectorAll('#v-sym .mission-tab').forEach(function (t) { t.addEventListener('click', function () { setSym(Number(t.dataset.sm)); }); });
+  function finishSection(doneEl, tab) {
+    doneEl.hidden = false; markTab(tab);
+    doneEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  function buildSort(box, data, onAll) {
+    box.innerHTML = ''; var right = 0;
+    data.forEach(function (d) {
+      var c = document.createElement('div'); c.className = 'card';
+      var q = document.createElement('p'); q.className = 'q'; q.textContent = d.q; c.appendChild(q);
+      var o = document.createElement('div'); o.className = 'opts'; c.appendChild(o);
+      var w = document.createElement('p'); w.className = 'why'; w.hidden = true; c.appendChild(w);
+      var solved = false;
+      shuffle(d.opts).forEach(function (op) {
+        var b = document.createElement('button'); b.className = 'opt'; b.textContent = op[0];
+        b.addEventListener('click', function () {
+          if (solved) return; o.querySelectorAll('.opt').forEach(function (x) { x.classList.remove('picked'); }); b.classList.add('picked'); w.hidden = false;
+          if (op[1]) { solved = true; c.classList.add('ok'); w.className = 'why'; w.textContent = '✓ ' + op[2]; right++; if (right === data.length) onAll(); }
+          else { w.className = 'why no'; w.textContent = op[2]; }
+        });
+        o.appendChild(b);
+      });
+      box.appendChild(c);
+    });
+  }
+  var CATCH = [
+    { q: 'Mira needs the key before she can read your messages. What is the safest way to get it to her?', opts: [['Send it in the same message', false, 'Anyone who intercepts the message would get the key too, and could read everything.'], ['Agree it in person beforehand', true, 'Only you and Mira know it. But you cannot always meet people, for example a website you have never visited.'], ['Post it on the noticeboard', false, 'Then everyone has the key, so the encryption is useless.']] },
+    { q: 'Eve intercepts your ciphertext but does not have the key. With a shift cipher, can she still read it?', opts: [['Yes, by trying every shift', true, 'There are only 25 possible keys, so a computer can try them all instantly. Real symmetric keys are 128 bits or more, which gives far too many keys to try.'], ['No, never', false, 'With only 25 possible keys, Eve could try them all in seconds. Short keys are weak keys.']] },
+    { q: 'Eve somehow steals the shared key. What can she do?', opts: [['Read the messages in both directions', true, 'With symmetric encryption, one key unlocks everything, so a stolen key is a disaster.'], ['Only read your replies', false, 'The same key works both ways, so she can read every message.']] },
+    { q: 'Why is symmetric encryption still used everywhere?', opts: [['It is fast', true, 'It is quick for computers, so it is used to encrypt large amounts of data once a key has been shared safely.'], ['It needs no key', false, 'Every encryption method needs a key. Without one, decrypting would be impossible.']] }
+  ];
+  function buildCatch() { buildSort($('catchCards'), CATCH, function () { symDoneM[2] = true; document.querySelector('#v-sym .mission-tab[data-sm="2"]').classList.add('done'); if (symDoneM[0] && symDoneM[1]) finishSection($('symDone'), 'sym'); else $('symHint').textContent = 'Nearly there. Finish Missions 1 and 2 to complete this section.'; }); }
+
+  /* ---------- asymmetric ---------- */
+  var asymM = 0, asymDoneM = {}, pin = {};
+  var LOCKS = [['🔓 Mira’s public key', 'mpub'], ['🔓 Your public key', 'ypub'], ['🔑 Your private key', 'ypriv']];
+  var OPENS = [['🔑 Mira’s private key', 'mpriv'], ['🔓 Mira’s public key', 'mpub'], ['🔑 Your private key', 'ypriv']];
+  function keyButtons(box, list, cb) {
+    box.innerHTML = '';
+    shuffle(list).forEach(function (k) { var b = document.createElement('button'); b.className = 'keybtn'; b.textContent = k[0]; b.addEventListener('click', function () { cb(k[1], b); }); box.appendChild(b); });
+  }
+  function genAsym(a) { var r = mulberry(a ? hash('agent' + a + 'asym') : Math.floor(Math.random() * 1e9)); return { a: [0, 0, 0, 0].map(function () { return Math.floor(r() * 10); }), b: [0, 0, 0, 0].map(function () { return Math.floor(r() * 10); }) }; }
+  function newAsym() {
+    asymDoneM = {}; $('asymDone').hidden = true; document.querySelectorAll('#v-asym .mission-tab').forEach(function (t) { t.classList.remove('done'); });
+    var g = genAsym(agent); pin.a = g.a; pin.b = g.b;
+    setAsym(0);
+  }
+  function setAsym(m) {
+    asymM = m; $('asymHint').textContent = ''; $('asymNext').hidden = true;
+    document.querySelectorAll('#v-asym .mission-tab').forEach(function (t) { t.setAttribute('aria-pressed', String(Number(t.dataset.am) === m)); });
+    lockMissions('#v-asym .mission-tab', 'am', asymDoneM);
+    $('amPad').hidden = m !== 0; $('amCards').hidden = m !== 1; $('amPin').hidden = m !== 2;
+    if (m === 0) setupPad(); else if (m === 1) buildSort($('asymCards'), ACARDS, function () { missionDone(1, 'Well done. The rule to remember: lock with the receiver’s public key, open with the receiver’s private key.'); }); else setupPin();
+  }
+  function missionDone(m, msg) {
+    asymDoneM[m] = true; document.querySelector('#v-asym .mission-tab[data-am="' + m + '"]').classList.add('done'); lockMissions('#v-asym .mission-tab', 'am', asymDoneM); $('asymHint').textContent = msg;
+    if (asymDoneM[0] && asymDoneM[1] && asymDoneM[2]) finishSection($('asymDone'), 'asym');
+    else { $('asymNext').hidden = false; var nxt = [0, 1, 2].filter(function (x) { return !asymDoneM[x]; })[0]; $('asymNext').dataset.to = nxt; $('asymNext').textContent = 'Next: Mission ' + (nxt + 1); }
+  }
+  $('asymNext').addEventListener('click', function () { setAsym(Number($('asymNext').dataset.to)); });
+  document.querySelectorAll('#v-asym .mission-tab').forEach(function (t) { t.addEventListener('click', function () { setAsym(Number(t.dataset.am)); }); });
+  function setupPad() {
+    var p = $('parcel'); p.style.transition = 'none'; p.style.left = '0%'; p.textContent = '📦'; void p.offsetWidth; p.style.transition = '';
+    $('padStep2').hidden = true;
+    keyButtons($('padLock'), LOCKS, function (k, b) {
+      $('padLock').querySelectorAll('.keybtn').forEach(function (x) { x.classList.remove('picked'); }); b.classList.add('picked');
+      if (k === 'mpub') {
+        $('padLock').querySelectorAll('.keybtn').forEach(function (x) { x.disabled = true; });
+        p.textContent = '🔒'; p.style.left = '100%';
+        $('asymHint').textContent = '✓ Right. Anyone can use Mira’s public key to lock a message for her. Eve copies the locked box as it goes past, but she has no way to open it.';
+        setTimeout(function () {
+          $('padStep2').hidden = false;
+          keyButtons($('padOpen'), OPENS, function (k2, b2) {
+            $('padOpen').querySelectorAll('.keybtn').forEach(function (x) { x.classList.remove('picked'); }); b2.classList.add('picked');
+            if (k2 === 'mpriv') { $('padOpen').querySelectorAll('.keybtn').forEach(function (x) { x.disabled = true; }); p.textContent = '🔓'; missionDone(0, '✓ Only Mira’s private key opens a box locked with her public key. The private key never travels over the network, so Eve can never get it.'); }
+            else if (k2 === 'mpub') $('asymHint').textContent = 'Not that one. A public key can only lock. If it could also unlock, Eve could open the box, because she has every public key.';
+            else $('asymHint').textContent = 'Not that one. Mira does not have your private key, and it would not fit her padlock anyway. The box was locked for Mira, so only her key opens it.';
+          });
+        }, 1700);
+      } else if (k === 'ypub') $('asymHint').textContent = 'Not quite. Your public key locks boxes that only YOU can open. Mira could not read it. Lock it with the key that belongs to the receiver.';
+      else $('asymHint').textContent = 'Careful! Your private key must never leave you, and it does not lock boxes for other people. Think: whose padlock should go on the box?';
+    });
+  }
+  var ACARDS = [
+    { q: 'A box is locked with Leo’s public key. Who can open it?', opts: [['Only Leo', true, 'Only Leo has the private key that matches his public key.'], ['Anyone with Leo’s public key', false, 'Lots of people have Leo’s public key. It can lock but it cannot unlock.'], ['The person who locked it', false, 'Once it is locked with Leo’s public key, even the sender cannot open it again.']] },
+    { q: 'Eve has a copy of every public key from the noticeboard. Is that a problem?', opts: [['No', true, 'Public keys are meant to be shared. They only lock. The private keys stay secret.'], ['Yes', false, 'Public keys are designed to be given to anyone. Without a private key, Eve still cannot decrypt anything.']] },
+    { q: 'Mira wants to send a secret back to you. Which key should she use?', opts: [['Your public key', true, 'She locks it with your public key, so only your private key can open it.'], ['Her private key', false, 'Her private key decrypts messages sent to her. To send to you, she needs your public key.'], ['Her public key', false, 'Then only Mira could open it, and you could not read it.']] },
+    { q: 'Why does asymmetric encryption solve the problem from symmetric encryption?', opts: [['The private key never has to be sent', true, 'You only ever share your public key. There is no secret key to intercept on the way.'], ['It uses a shorter key', false, 'Asymmetric keys are actually much longer. The benefit is that the private key is never shared.']] }
+  ];
+  function pinCells(box, digits, given) { box.innerHTML = ''; digits.forEach(function (d) { var c = document.createElement('div'); c.className = 'pin given'; c.textContent = d; box.appendChild(c); }); }
+  function pinInputs(box) { box.innerHTML = ''; for (var i = 0; i < 4; i++) { var c = document.createElement('div'); c.className = 'pin'; var inp = document.createElement('input'); inp.maxLength = 1; inp.inputMode = 'numeric'; inp.className = 'nopaste'; inp.setAttribute('aria-label', 'Digit ' + (i + 1)); inp.addEventListener('paste', function (e) { e.preventDefault(); }); inp.addEventListener('input', function (e) { var t = e.target; t.value = t.value.replace(/[^0-9]/g, ''); t.parentNode.className = 'pin'; if (t.value && t.parentNode.nextSibling) t.parentNode.nextSibling.firstChild.focus(); }); c.appendChild(inp); box.appendChild(c); } }
+  function setupPin() { pin.stage = 0; $('pinBWrap').hidden = true; pinCells($('pinA'), pin.a); pinInputs($('pinAin')); pinCells($('pinB'), pin.b.map(function (d) { return (d * 3) % 10; })); pinInputs($('pinBin')); }
+  $('pinCheck').addEventListener('click', function () {
+    var box = pin.stage === 0 ? $('pinAin') : $('pinBin'), want = pin.stage === 0 ? pin.a.map(function (d) { return (d * 3) % 10; }) : pin.b, ok = 0, used7 = 0;
+    var src = pin.stage === 0 ? pin.a : pin.b.map(function (d) { return (d * 3) % 10; });
+    box.querySelectorAll('input').forEach(function (inp, i) { var v = inp.value === '' ? -1 : Number(inp.value); var good = v === want[i]; inp.parentNode.className = 'pin ' + (good ? 'ok' : 'bad'); if (good) ok++; if (v === (src[i] * (pin.stage === 0 ? 7 : 3)) % 10) used7++; });
+    if (ok === 4) {
+      if (pin.stage === 0) { pin.stage = 1; $('pinBWrap').hidden = false; $('asymHint').textContent = '✓ Encrypted with Mira’s public key (× 3). Notice you cannot easily undo it with × 3 again. Now switch roles.'; }
+      else missionDone(2, '✓ Decrypted with the private key (× 7). Try it: put the encrypted digits through × 3 and you do NOT get the PIN back. Two different keys, one locks and one unlocks.');
+      return;
+    }
+    var tip = pin.stage === 0 ? 'You are sending to Mira, so use her public key: × 3, then keep the last digit.' : 'You are Mira, so use your private key: × 7, then keep the last digit. For example 9 × 7 = 63, so 9 becomes 3.';
+    if (used7 >= 2) tip = pin.stage === 0 ? 'It looks like you used the private key. You do not have Mira’s private key! Use her public key (× 3).' : 'It looks like you used the public key again. That only locks. Use the private key (× 7).';
+    $('asymHint').textContent = ok + ' of 4 digits are right. ' + tip;
+  });
+
+  /* ---------- make your own ---------- */
+  var mkKey = 0, mkM = 0, mkDone = {};
+  (function buildBits() { var box = $('mkBits'); for (var i = 0; i < 8; i++) { var b = document.createElement('button'); b.className = 'bitbtn'; b.textContent = '0'; b.setAttribute('aria-pressed', 'false'); b.setAttribute('aria-label', 'Bit worth ' + Math.pow(2, 7 - i)); b.addEventListener('click', function (e) { var t = e.currentTarget, on = t.getAttribute('aria-pressed') !== 'true'; t.setAttribute('aria-pressed', String(on)); t.textContent = on ? '1' : '0'; readBits(); }); box.appendChild(b); } })();
+  function readBits() { var v = 0; $('mkBits').querySelectorAll('.bitbtn').forEach(function (b, i) { if (b.getAttribute('aria-pressed') === 'true') v += Math.pow(2, 7 - i); }); mkKey = v; $('mkKeyNote').textContent = v === 0 ? 'Click some bits to make your key.' : (v > 25 ? 'That is ' + v + '. Choose a key between 1 and 25.' : 'Your key is ' + bin8(v) + '. Keep the denary value secret!'); $('mkShare').hidden = true; }
+  function newMake() { $('mkBits').querySelectorAll('.bitbtn').forEach(function (b) { b.setAttribute('aria-pressed', 'false'); b.textContent = '0'; }); readBits(); ['mkPlain', 'mkCipher', 'ckCipher', 'ckPlain'].forEach(function (id) { $(id).value = ''; }); $('mkShare').hidden = true; $('mkHint').textContent = ''; wheel2.reset(); wheel3.reset(); mkDone = {}; newSolo(); setMake(0); }
+  function setMake(m) { mkM = m; lockMissions('#v-make .mission-tab', 'mk', mkDone); $('mkHint').textContent = ''; document.querySelectorAll('#v-make .mission-tab').forEach(function (t) { t.setAttribute('aria-pressed', String(Number(t.dataset.mk) === m)); }); $('mkSend').hidden = m !== 0; $('mkCrack').hidden = m !== 1; if (m === 1 && solo.msg) drawText($('ckCanvas'), shiftText(solo.msg, solo.k)); }
+  document.querySelectorAll('#v-make .mission-tab').forEach(function (t) { t.addEventListener('click', function () { setMake(Number(t.dataset.mk)); }); });
+  $('mkCheck').addEventListener('click', function () {
+    var p = clean($('mkPlain').value), c = clean($('mkCipher').value), n = p.replace(/ /g, '').length;
+    if (mkKey < 1 || mkKey > 25) { $('mkHint').textContent = 'Step 1 first: click the bits to make a key between 1 and 25.'; return; }
+    if (n < 10) { $('mkHint').textContent = 'Step 2: write a message of at least 10 letters.'; return; }
+    if (!c) { $('mkHint').textContent = 'Step 3: type your encrypted message.'; return; }
+    var want = shiftText(p, mkKey);
+    if (c === want) { $('mkHint').textContent = ''; $('mkShare').hidden = false; drawText($('mkCanvas'), want, '#6B2C91'); markTab('make'); mkDone[0] = true; lockMissions('#v-make .mission-tab', 'mk', mkDone); $('mkHint').textContent = 'Now try Part 2. Crack Mira’s secret on your own, or swap with a classmate.'; return; }
+    var right = 0, g = c.replace(/ /g, ''), w = want.replace(/ /g, ''); for (var i = 0; i < Math.min(g.length, w.length); i++) if (g[i] === w[i]) right++;
+    $('mkHint').textContent = right + ' of ' + w.length + ' letters are right. ' + (wheel2.get() !== mkKey ? 'Is your wheel set to your key? It says Shift ' + wheel2.get() + '.' : 'Find each plaintext letter on the outer ring and type the inner letter below it.') + ' Keep the spaces in the same places.';
+  });
+  var solo = {};
+  function newSolo() { var last = solo.msg; do { solo.msg = DEC[Math.floor(Math.random() * DEC.length)]; } while (solo.msg === last); solo.k = 1 + Math.floor(Math.random() * 25); $('ckSolo').value = ''; drawText($('ckCanvas'), shiftText(solo.msg, solo.k)); }
+  $('ckSoloNew').addEventListener('click', function () { newSolo(); wheel3.reset(); $('mkHint').textContent = 'New secret from Mira. Start turning the wheel.'; });
+  $('ckSoloCheck').addEventListener('click', function () {
+    var got = clean($('ckSolo').value);
+    if (!got) { $('mkHint').textContent = 'Type the message you decrypted first.'; return; }
+    if (got === solo.msg) { $('mkHint').textContent = '✓ Cracked it! The key was ' + solo.k + ' (' + bin8(solo.k) + ' in binary). You found it without being told, which shows why a shift cipher with only 25 keys is weak.'; return; }
+    var right = 0, g = got.replace(/ /g, ''), w = solo.msg.replace(/ /g, ''); for (var i = 0; i < Math.min(g.length, w.length); i++) if (g[i] === w[i]) right++;
+    $('mkHint').textContent = right + ' of ' + w.length + ' letters are right. ' + (wheel3.get() === solo.k ? 'Your wheel is on the right shift. Find each ciphertext letter on the inner ring and read the outer letter above it.' : 'Keep turning the wheel one step at a time. When the first word looks real, you have found the key.');
+  });
+  $('ckSolo').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('ckSoloCheck').click(); });
+  $('ckCheck').addEventListener('click', function () {
+    var c = clean($('ckCipher').value), p = clean($('ckPlain').value);
+    if (!c || !p) { $('mkHint').textContent = 'Type both the ciphertext and your decrypted message.'; return; }
+    for (var k = 1; k < 26; k++) if (shiftText(p, k) === c) { $('mkHint').textContent = '✓ Cracked it! The key was ' + k + ' (' + bin8(k) + ' in binary). Tell your classmate, and ask how they shared the key with you. Was it safe?'; return; }
+    $('mkHint').textContent = 'That doesn’t match any key yet. Check you copied the ciphertext exactly, then try turning the wheel one more step.';
+  });
+
+  /* ---------- quantum (BB84) ---------- */
+  var N = 12, q = {}, qRound = 0, qDoneR = {};
+  var SYM = { '+': ['→', '↑'], 'x': ['↗', '↖'] };
+  function newQuantum() { qDoneR = {}; $('qDone').hidden = true; $('qCards').hidden = true; document.querySelectorAll('#v-quantum .mission-tab').forEach(function (t) { t.classList.remove('done'); }); setQ(0); showLearn(true); }
+  function showLearn(on) { $('qLearn').hidden = !on; $('qRoundPane').hidden = on; $('qLearnTab').setAttribute('aria-pressed', String(on)); if (on) { $('qHint').textContent = ''; $('qNext').hidden = true; document.querySelectorAll('#v-quantum .mission-tab[data-qm]').forEach(function (t) { t.setAttribute('aria-pressed', 'false'); }); } }
+  $('qLearnTab').addEventListener('click', function () { showLearn(true); window.scrollTo(0, 0); });
+  $('qStart').addEventListener('click', function () { setQ(0); window.scrollTo(0, 0); });
+  function setQ(r) {
+    qRound = r; showLearn(false); $('qHint').textContent = ''; $('qNext').hidden = true;
+    document.querySelectorAll('#v-quantum .mission-tab[data-qm]').forEach(function (t) { t.setAttribute('aria-pressed', String(Number(t.dataset.qm) === r)); });
+    lockMissions('#v-quantum .mission-tab[data-qm]', 'qm', qDoneR);
+    var rnd = Math.random; N = r === 0 ? 12 : 16;
+    q = { stage: 0, aBit: [], aBasis: [], bBasis: [], bBit: [], eve: r === 1 };
+    for (var i = 0; i < N; i++) { q.aBit.push(rnd() < .5 ? 0 : 1); q.aBasis.push(rnd() < .5 ? '+' : 'x'); q.bBasis.push(null); }
+    $('qTitle').textContent = r === 0 ? 'Round 1: A quiet line' : 'Round 2: Eve is listening';
+    $('qText').textContent = r === 0 ? 'Alice sends you ' + N + ' photons. You are Bob. You do not know which basis Alice used for each one, so you have to guess.' : 'Same again with ' + N + ' photons, but this time Eve secretly measures every photon on the way, then sends a copy on to you.';
+    renderQ();
+  }
+  function renderQ() {
+    var g = $('qGrid'); g.style.setProperty('--n', N); g.innerHTML = '';
+    function lbl(t) { var s = document.createElement('div'); s.className = 'lbl'; s.textContent = t; g.appendChild(s); }
+    function cell(t, cls, onclick, aria) { var c = document.createElement(onclick ? 'button' : 'div'); c.className = 'cell ' + (cls || ''); c.textContent = t; if (onclick) { c.addEventListener('click', onclick); c.setAttribute('aria-label', aria); } g.appendChild(c); return c; }
+    lbl('Photon'); for (var i = 0; i < N; i++) cell(String(i + 1), '');
+    lbl('Your basis'); for (var j = 0; j < N; j++) (function (j) { var b = q.bBasis[j]; cell(b ? (b === '+' ? '+' : '×') : '?', 'basis' + (b === 'x' ? ' x' : '') + (b ? '' : ' blank'), q.stage === 0 ? function () { q.bBasis[j] = q.bBasis[j] === '+' ? 'x' : '+'; renderQ(); } : null, 'Basis for photon ' + (j + 1)); })(j);
+    if (q.stage >= 1) { lbl('You read'); for (var k = 0; k < N; k++) cell(String(q.bBit[k]), q.stage >= 2 ? (q.bBasis[k] === q.aBasis[k] ? 'keep' : 'drop') : ''); }
+    if (q.stage >= 2) {
+      lbl('Alice’s basis'); for (var m = 0; m < N; m++) cell(q.aBasis[m] === '+' ? '+' : '×', 'basis' + (q.aBasis[m] === 'x' ? ' x' : '') + (q.bBasis[m] === q.aBasis[m] ? ' keep' : ' drop'));
+      lbl('Alice sent'); for (var n = 0; n < N; n++) { var match = q.bBasis[n] === q.aBasis[n], err = match && q.bBit[n] !== q.aBit[n]; cell(SYM[q.aBasis[n]][q.aBit[n]] + q.aBit[n], match ? (err ? 'err' : 'keep') : 'drop'); }
+    }
+    var picked = q.bBasis.every(function (x) { return x; });
+    $('qRandom').hidden = q.stage !== 0;
+    if (q.stage === 0) { $('qStep').textContent = 'Step 1'; $('qAsk').textContent = 'Click each ? to choose a basis (+ or ×) for every photon.'; $('qGo').textContent = 'Measure the photons'; $('qGo').disabled = !picked; }
+    else if (q.stage === 1) { $('qStep').textContent = 'Step 2'; $('qAsk').textContent = 'You and Alice now compare which BASIS you each used, out loud. You never say the bits.'; $('qGo').textContent = 'Compare bases'; $('qGo').disabled = false; }
+    else { $('qStep').textContent = 'Step 3'; $('qAsk').textContent = 'Keep only the photons where your bases matched (purple). Those bits are your shared secret key.'; $('qGo').hidden = true; }
+    if (q.stage < 2) $('qGo').hidden = false;
+  }
+  $('qRandom').addEventListener('click', function () { for (var i = 0; i < N; i++) q.bBasis[i] = Math.random() < .5 ? '+' : 'x'; renderQ(); });
+  $('qGo').addEventListener('click', function () {
+    if (q.stage === 0) {
+      for (var i = 0; i < N; i++) {
+        var bit = q.aBit[i], basis = q.aBasis[i];
+        if (q.eve) { var eb = Math.random() < .5 ? '+' : 'x'; if (eb !== basis) bit = Math.random() < .5 ? 0 : 1; basis = eb; }
+        q.bBit[i] = q.bBasis[i] === basis ? bit : (Math.random() < .5 ? 0 : 1);
+      }
+      q.stage = 1; renderQ(); $('qHint').textContent = 'Some of your readings will be right and some random. You cannot tell which yet.';
+    } else if (q.stage === 1) {
+      q.stage = 2; renderQ();
+      var kept = [], errs = 0; for (var j = 0; j < N; j++) if (q.bBasis[j] === q.aBasis[j]) { kept.push(q.bBit[j]); if (q.bBit[j] !== q.aBit[j]) errs++; }
+      var key = kept.join('');
+      if (!q.eve) { $('qHint').textContent = '✓ Your bases matched ' + kept.length + ' times. Your shared key is ' + (key || '(none, try again)') + '. Alice has exactly the same bits, and nobody else knows them.'; }
+      else if (errs > 0) { $('qHint').textContent = '✓ Eve has been caught! Alice and Bob check some of their kept bits and ' + errs + ' do not match (brown). With no listener, matching bases always give matching bits. They throw this key away and start again.'; }
+      else { $('qHint').textContent = 'This time Eve got lucky and caused no errors in the kept bits. With more photons she is almost certain to be caught. Press Start again to try another round.'; }
+      if (kept.length && (!q.eve || errs > 0)) { qDoneR[qRound] = true; document.querySelector('#v-quantum .mission-tab[data-qm="' + qRound + '"]').classList.add('done'); lockMissions('#v-quantum .mission-tab[data-qm]', 'qm', qDoneR); }
+      if (qRound === 0 && qDoneR[0]) { $('qNext').hidden = false; }
+      if (qDoneR[0] && qDoneR[1]) { $('qCards').hidden = false; buildSort($('qCards'), QCARDS, function () { finishSection($('qDone'), 'quantum'); }); }
+    }
+  });
+  $('qNext').addEventListener('click', function () { setQ(1); });
+  document.querySelectorAll('#v-quantum .mission-tab[data-qm]').forEach(function (t) { t.addEventListener('click', function () { setQ(Number(t.dataset.qm)); }); });
+  var QCARDS = [
+    { q: 'Why did Eve cause errors?', opts: [['Measuring a photon changes it', true, 'When Eve guessed the wrong basis, she changed the photon before passing it on, so some of Bob’s bits came out wrong.'], ['She deleted some photons', false, 'Eve passed every photon on. The errors came from measuring them with the wrong basis.']] },
+    { q: 'Alice and Bob compare their bases out loud. Does that help Eve?', opts: [['No', true, 'Knowing the bases does not tell Eve the bits. And by then the photons have already gone.'], ['Yes', false, 'The bases on their own do not reveal any bits of the key.']] }
+  ];
+
+  refreshTabs(); newMatch(); newSym(); newAsym(); newQuantum(); newMake();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { drawSymCanvas(); drawLinks(); });
+})();
+</script>
+</body>
+</html>
